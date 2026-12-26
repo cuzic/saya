@@ -1,0 +1,5 @@
+<!doctype html><meta name=viewport content="width=device-width">
+<body style="margin:0;background:#ccc;font:24px sans-serif">
+<button id=b style="position:fixed;left:0;top:0;width:200px;height:100px" onclick="document.documentElement.requestFullscreen().then(()=>log('ok'),e=>log('ERR '+e.message))">FS</button>
+<pre id=l style="margin-top:120px"></pre>
+<script>function log(s){l.textContent+=s+'\n'} addEventListener('resize',()=>log('resize '+innerWidth+'x'+innerHeight)); document.onfullscreenchange=()=>log('fschange '+!!document.fullscreenElement)</script>

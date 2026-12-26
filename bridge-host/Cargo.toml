@@ -1,0 +1,12 @@
+[package]
+name = "bridge-host"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Native Messaging host that relays bytes between Chrome and the app's Unix socket"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true

@@ -1,0 +1,60 @@
+// アプリからの命令を Native Messaging で受けて実行し、結果とタブの出来事を返す。
+// 命令 {id, op, args} → 応答 {id, ok, result | error}。出来事 {event, ...}。
+const HOST = 'dev.tawcshell.bridge';
+
+const activeTab = async () => {
+  const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (!t) throw new Error('no active tab');
+  return t;
+};
+const inPage = async (func, args = []) =>
+  (await chrome.scripting.executeScript({ target: { tabId: (await activeTab()).id }, world: 'MAIN', func, args }))[0].result;
+const tabInfo = ({ id, url, title, active }) => ({ id, url, title, active });
+
+const ops = {
+  'tabs.list': async () => (await chrome.tabs.query({})).map(tabInfo),
+  'tabs.create': async ({ url }) => (await chrome.tabs.create({ url })).id,
+  'tabs.activate': async ({ id }) => !!(await chrome.tabs.update(id, { active: true })),
+  'tabs.close': async ({ id }) => { await chrome.tabs.remove(id); return true; },
+  'page.open': async ({ url }) => { await chrome.tabs.update((await activeTab()).id, { url }); return true; },
+  'page.back': async () => { await chrome.tabs.goBack((await activeTab()).id); return true; },
+  'page.forward': async () => { await chrome.tabs.goForward((await activeTab()).id); return true; },
+  'page.reload': async () => { await chrome.tabs.reload((await activeTab()).id); return true; },
+  'page.exitFullscreen': () => inPage(() => document.fullscreenElement ? document.exitFullscreen().then(() => true) : false),
+  'video.rate': ({ value }) => inPage(v => {
+    const vs = [...document.querySelectorAll('video')];
+    vs.forEach(x => { x.playbackRate = v; });
+    return vs.map(x => x.playbackRate);
+  }, [value]),
+};
+
+let port;
+const emit = (event, data) => port?.postMessage({ event, ...data });
+
+function connect() {
+  port = chrome.runtime.connectNative(HOST);
+  port.onMessage.addListener(async m => {
+    const op = ops[m.op];
+    try {
+      if (!op) throw new Error(`unknown op: ${m.op}`);
+      port.postMessage({ id: m.id, ok: true, result: await op(m.args || {}) });
+    } catch (e) {
+      port.postMessage({ id: m.id, ok: false, error: String(e?.message ?? e) });
+    }
+  });
+  // アプリが落ちたり再起動したりしても、つなぎ直す
+  port.onDisconnect.addListener(() => { port = undefined; setTimeout(connect, 1000); });
+}
+connect();
+
+chrome.tabs.onUpdated.addListener((id, info, t) => { if (info.status === 'complete') emit('tab.updated', { tab: tabInfo(t) }); });
+chrome.tabs.onActivated.addListener(({ tabId }) => emit('tab.activated', { tabId }));
+chrome.tabs.onRemoved.addListener(tabId => emit('tab.removed', { tabId }));
+// kiosk では窓の状態が変わらないので、ページの全画面はコンテンツスクリプトから知る
+chrome.runtime.onMessage.addListener((m, s) => { if ('fs' in m) emit('page.fullscreen', { value: m.fs, tabId: s.tab?.id }); });
+// 強制導入は Chrome 起動の約 1.5 秒後なので、それより前に開いたページにはコンテンツスクリプトが無い
+chrome.runtime.onInstalled.addListener(async () => {
+  for (const t of await chrome.tabs.query({})) {
+    chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, files: ['content.js'] }).catch(() => {});
+  }
+});
