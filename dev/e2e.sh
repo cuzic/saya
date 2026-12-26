@@ -1,11 +1,11 @@
 #!/bin/sh
-# ブリッジ拡張と bridge-host の結合試験。Docker（tawc-shell-dev イメージ）の画面なし sway で公式 Chrome を動かす。
+# ブリッジ拡張と bridge-host の結合試験。Docker（saya-dev イメージ）の画面なし sway で公式 Chrome を動かす。
 # 拡張はポリシー ExtensionInstallForcelist と 127.0.0.1 の updates.xml で入れる（製品と同じ方式）。
 set -eu
-R=$(cd "$(dirname "$0")/.." && pwd); OUT=$R/dev/out; C=tsh-e2e
+R=$(cd "$(dirname "$0")/.." && pwd); OUT=$R/dev/out; C=saya-e2e
 HTTP=${HTTP_PORT:-8766}; export CDP_PORT=${CDP_PORT:-9231}
-IMG=${IMG:-tawc-shell-dev}
-HOST=dev.tawcshell.bridge
+IMG=${IMG:-saya-dev}
+HOST=dev.saya.bridge
 
 rm -rf "$OUT"; mkdir -p "$OUT/www"
 (cd "$R/bridge-host" && cargo build -q --release --target x86_64-unknown-linux-musl)
@@ -30,7 +30,7 @@ cat > "$OUT/www/updates.xml" <<X
 X
 x $C sh -c "mkdir -p /etc/opt/chrome/policies/managed /etc/opt/chrome/native-messaging-hosts
   echo '{\"ExtensionInstallForcelist\":[\"$ID;http://127.0.0.1:$HTTP/updates.xml\"]}' > /etc/opt/chrome/policies/managed/bridge.json
-  echo '{\"name\":\"$HOST\",\"description\":\"shell bridge\",\"path\":\"/work/bridge-host/target/x86_64-unknown-linux-musl/release/bridge-host\",\"type\":\"stdio\",\"allowed_origins\":[\"chrome-extension://$ID/\"]}' > /etc/opt/chrome/native-messaging-hosts/$HOST.json"
+  echo '{\"name\":\"$HOST\",\"description\":\"Saya bridge\",\"path\":\"/work/bridge-host/target/x86_64-unknown-linux-musl/release/bridge-host\",\"type\":\"stdio\",\"allowed_origins\":[\"chrome-extension://$ID/\"]}' > /etc/opt/chrome/native-messaging-hosts/$HOST.json"
 
 x -d $C /work/dev/run-sway.sh
 x -d $C python3 -m http.server $HTTP -d /work/dev/out/www -b 127.0.0.1

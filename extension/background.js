@@ -1,6 +1,6 @@
 // アプリからの命令を Native Messaging で受けて実行し、結果とタブの出来事を返す。
 // 命令 {id, op, args} → 応答 {id, ok, result | error}。出来事 {event, ...}。
-const HOST = 'dev.tawcshell.bridge';
+const HOST = 'dev.saya.bridge';
 
 const activeTab = async () => {
   const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });

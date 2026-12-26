@@ -1,4 +1,6 @@
-# tawc-shell（仮称）
+# Saya（鞘）
+
+中身の Chrome には手を入れず、外側だけを誂える。動画の操作などの機能は Chrome 拡張で実現し、Saya はシェルに徹する。
 
 公式の Arm64 版 Chrome を無改造で Android 上に動かし、ネイティブ UI で囲むアプリ。
 設計書: Claude Doc「Android 向け Chrome シェル設計書（tawc＋tawcroot 方式）」 https://claude.ai/artifact/3oEjeeFTiKUZbS6hLD1Phq
@@ -21,7 +23,7 @@ Android アプリ、tawc の fork、最小 rootfs はまだ無い（設計書の
 - 出来事 `{event, ...}`: `tab.updated {tab}`, `tab.activated {tabId}`, `tab.removed {tabId}`, `page.fullscreen {value, tabId}`
 - 命令: `tabs.list`, `tabs.create {url}`, `tabs.activate {id}`, `tabs.close {id}`, `page.open {url}`, `page.back`, `page.forward`, `page.reload`, `page.exitFullscreen`, `video.rate {value}`
 
-Native Messaging のホスト名は `dev.tawcshell.bridge`。ソケットのパスは、アプリが Chrome を起動するときに環境変数 `BRIDGE_SOCK` で渡す（Chrome がホストに引き継ぐ）。
+Native Messaging のホスト名は `dev.saya.bridge`。ソケットのパスは、アプリが Chrome を起動するときに環境変数 `BRIDGE_SOCK` で渡す（Chrome がホストに引き継ぐ）。
 
 ## 試験
 
@@ -30,10 +32,10 @@ Native Messaging のホスト名は `dev.tawcshell.bridge`。ソケットのパ�
 dev/e2e.sh                       # 拡張＋ホストの結合試験（Docker、公式 Chrome、kiosk）
 ```
 
-`dev/e2e.sh` は `tawc-shell-dev` イメージを使う（`docker build -t tawc-shell-dev dev/`）。
+`dev/e2e.sh` は `saya-dev` イメージを使う（`docker build -t saya-dev dev/`）。
 拡張は製品と同じく、管理ポリシー ExtensionInstallForcelist と 127.0.0.1 の updates.xml で入れる。
 拡張の署名鍵 `dev/key.pem` は git に入れない。無ければ新しく作られ、拡張 ID も変わる。
-`KEEP=1` を付けると、失敗後もコンテナ `tsh-e2e` が残る。
+`KEEP=1` を付けると、失敗後もコンテナ `saya-e2e` が残る。
 
 ## 分かったこと（試験で確認）
 
