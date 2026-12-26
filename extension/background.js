@@ -49,7 +49,7 @@ function connect() {
 connect();
 
 chrome.tabs.onUpdated.addListener((id, info, t) => { if (info.status === 'complete') emit('tab.updated', { tab: tabInfo(t) }); });
-chrome.tabs.onActivated.addListener(({ tabId }) => emit('tab.activated', { tabId }));
+chrome.tabs.onActivated.addListener(async ({ tabId }) => emit('tab.activated', { tabId, tab: tabInfo(await chrome.tabs.get(tabId)) }));
 chrome.tabs.onRemoved.addListener(tabId => emit('tab.removed', { tabId }));
 // kiosk では窓の状態が変わらないので、ページの全画面はコンテンツスクリプトから知る
 chrome.runtime.onMessage.addListener((m, s) => { if ('fs' in m) emit('page.fullscreen', { value: m.fs, tabId: s.tab?.id }); });

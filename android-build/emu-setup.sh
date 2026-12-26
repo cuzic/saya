@@ -21,7 +21,7 @@ R "echo '{\"ExtensionInstallForcelist\":[\"$ID;http://127.0.0.1:$PORT/updates.xm
 R "echo '{\"name\":\"dev.saya.bridge\",\"description\":\"Saya bridge\",\"path\":\"/opt/saya/bridge-host\",\"type\":\"stdio\",\"allowed_origins\":[\"chrome-extension://$ID/\"]}' > /etc/opt/chrome/native-messaging-hosts/dev.saya.bridge.json"
 for f in touch.html fs.html v.html wide.html; do R "cat > /srv/www/$f" < /home/cuzic/src/saya/dev/www/$f; done
 R "pkill -x chrome; [ -f /tmp/http.pid ] && kill \$(cat /tmp/http.pid); setsid nohup python3 -m http.server $PORT -d /srv/www -b 127.0.0.1 >/tmp/http.log 2>&1 </dev/null & echo \$! > /tmp/http.pid; sleep 0.5; echo BRIDGE_SOCK=\$BRIDGE_SOCK"
-R "setsid nohup google-chrome $(sed 's/#.*//' /home/cuzic/src/saya/config/chrome-flags.conf | tr '\n' ' ') --user-data-dir=/root/prof2 --remote-debugging-port=9222 http://127.0.0.1:$PORT/touch.html >/tmp/chrome.log 2>&1 </dev/null & sleep 1; echo chrome started"
+R "setsid nohup google-chrome $(sed 's/#.*//' /home/cuzic/src/saya/config/chrome-flags.conf | tr '\n' ' ') --user-data-dir=/root/prof-$(date +%s) --remote-debugging-port=9222 http://127.0.0.1:$PORT/touch.html >/tmp/chrome.log 2>&1 </dev/null & sleep 1; echo chrome started"
 sleep 10
 adb forward tcp:9222 tcp:9222 >/dev/null
 adb logcat -d -s saya | tail -5
