@@ -37,3 +37,9 @@ adb shell input tap 500 236; sleep 2
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; echo "fullscreen: bar visible? $(adb shell cat /sdcard/ui.xml | grep -c 'content-desc="戻る"')"
 adb shell input keyevent BACK; sleep 2
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; echo "after back: bar visible? $(adb shell cat /sdcard/ui.xml | grep -c 'content-desc="戻る"')"
+adb shell input keyevent BACK; sleep 1  # 全画面の確認で開いたままの状態を戻す
+n0=$(U | tr '|' '\n' | grep -c http)
+adb shell input tap 1008 2202; sleep 2
+b=$(adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -F 'fs.html' | grep -oE 'bounds="\[[0-9]+,[0-9]+\]' | head -1 | grep -oE '[0-9]+,[0-9]+')
+adb shell input swipe $((${b%,*}+20)) $((${b#*,}+20)) $((${b%,*}+20)) $((${b#*,}+20)) 1000; sleep 2
+echo "close:  tabs $n0 -> $(U | tr '|' '\n' | grep -c http)  ($(U))"

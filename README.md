@@ -72,5 +72,5 @@ emulator（Android 16、1080x2340、tawc の倍率 2.0）で確かめたこと:
 - タップ、スワイプ、長押し、入力欄のタップでのソフトキーボード表示と文字入力が動く。
 - ページの全画面ボタン → ブリッジの `page.fullscreen` → アプリが没入表示に切り替え、Chrome が画面全体（540x1170）に広がる。戻る操作で `page.exitFullscreen` が送られ、元に戻る。ページが全画面でないときの戻る操作は、Chrome にブラウザの「戻る」キーとして届く。
 - 全画面に入った直後、Chrome の「Esc で終了」の案内が数秒だけ出る。ページの全画面では kiosk でも必ず出す作り（`ExclusiveAccessManager::GetExclusiveAccessExitBubbleType`）で、消すフラグは無い。数秒で消えるので、そのままにする。
-- 下端に Saya のバー（戻る・進む・アドレス欄・再読み込み・タブ一覧）がある。Chrome は kiosk なので、ブラウザの UI はこれだけ。アドレス欄は、スキームのある文字列はそのまま、ホスト名らしいものには https（localhost と IP アドレスには http）を付け、それ以外は検索として開く。ページの全画面中はバーを隠す。`android-build/emu-bar-test.sh` が本物の入力で確かめる。
+- 下端に Saya のバー（戻る・進む・アドレス欄・再読み込み・タブ一覧）がある。タブ一覧では、項目のタップで切り替え、長押しで閉じる。Chrome は kiosk なので、ブラウザの UI はこれだけ。アドレス欄は、スキームのある文字列はそのまま、ホスト名らしいものには https（localhost と IP アドレスには http）を付け、それ以外は検索として開く。ページの全画面中はバーを隠す。`android-build/emu-bar-test.sh` が本物の入力で確かめる。
 - 一度も操作していない履歴の項目は、Chrome の介入で「戻る」に飛ばされる（`page.back` が「Cannot find a next page in history」で失敗する）。試験ではページを一度タップしてから移動する。
