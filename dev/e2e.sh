@@ -30,7 +30,7 @@ x() { docker exec "$@"; }
 
 mkdir -p "$OUT/ext"; rm -f "$OUT/www/bridge.crx"
 cp "$R"/extension/* "$OUT/ext/"
-x $C google-chrome --no-sandbox --pack-extension=/work/dev/out/ext --pack-extension-key=/work/dev/key.pem >/dev/null 2>&1
+x -u "$(id -u):$(id -g)" -e HOME=/tmp $C google-chrome --no-sandbox --pack-extension=/work/dev/out/ext --pack-extension-key=/work/dev/key.pem >/dev/null 2>&1
 mv "$OUT/ext.crx" "$OUT/www/bridge.crx"; cp "$R"/dev/www/*.html "$OUT/www/"
 cat > "$OUT/www/updates.xml" <<X
 <?xml version='1.0' encoding='UTF-8'?>

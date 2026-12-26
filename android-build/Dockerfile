@@ -25,3 +25,9 @@ RUN mkdir -p /opt/android/cmdline-tools && cd /tmp \
  && sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' \
       'emulator' 'system-images;android-36;google_apis;x86_64' >/dev/null
 ENV ANDROID_NDK_HOME=/opt/android/ndk/27.2.12479018 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+# tawc の Gradle が求める build-tools 35（実行ユーザーは SDK に書けないので先に入れる）
+RUN sdkmanager 'build-tools;35.0.0' >/dev/null
+# check-elf-alignment.sh は gawk の strtonum を使う。CDP の確かめに python3-websocket
+RUN apt-get update && apt-get install -y --no-install-recommends gawk python3-websocket && rm -rf /var/lib/apt/lists/*
+# ホストのユーザー ID で動かす（成果物をホストのユーザーの持ち物にする）ので、キャッシュを誰でも書けるようにする
+RUN chmod -R a+rwX /opt/cargo /opt/rustup && mkdir -p /home/b/.gradle /home/b/.android && chmod -R 777 /home/b

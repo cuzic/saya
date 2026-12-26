@@ -54,3 +54,21 @@ dev/e2e.sh                       # 結合試験: 拡張＋ホスト＋タッチ�
 - 表示領域が縮んでも、入力中の欄を見える位置へスクロールしない。ブリッジ拡張のコンテンツスクリプトが補う。
 - 起動直後に開いたページには、コンテンツスクリプトが入らない。強制導入が起動の約 1.5 秒後のためで、導入時に既存タブへ注入して補う。
 - 利用者が操作していない履歴項目は、`page.back` で飛ばされる（Chrome の履歴介入）。戻り先が無いと `ok: false` が返る。
+
+## Android（emulator）
+
+`android-build/` に、tawc の fork（`/home/cuzic/src/saya-tawc`、ブランチ `saya`）を組んで x86_64 の emulator で動かす道具がある。
+
+```sh
+docker build -t saya-android-build android-build/                 # SDK・NDK・emulator 入りのビルド環境
+android-build/build-tawc.sh ../saya-tawc                         # x86_64・CPU 描画・Xwayland なしで APK を組む
+```
+
+emulator は `saya-emu` コンテナで `-no-window` で動かす（`/dev/kvm` を渡す）。rootfs は `saya-dev` イメージを `docker export` し、tawc の import 動作でカスタムディストロ `saya` として取り込む。`android-build/emu-setup.sh` がブリッジ一式（bridge-host、強制導入ポリシー、CRX を配る HTTP）を置いて Chrome を起動し、`android-build/emu-fs-test.sh` が本物の入力で全画面と戻る操作を確かめる。
+
+emulator（Android 16、1080x2340、tawc の倍率 2.0）で確かめたこと:
+
+- Chrome は kiosk のまま、システムバーを除いた領域（CSS 540x1069）に出る。ページからはタッチだけの端末に見える（マウスもホバーも無い）。
+- タップ、スワイプ、長押し、入力欄のタップでのソフトキーボード表示と文字入力が動く。
+- ページの全画面ボタン → ブリッジの `page.fullscreen` → アプリが没入表示に切り替え、Chrome が画面全体（540x1170）に広がる。戻る操作で `page.exitFullscreen` が送られ、元に戻る。ページが全画面でないときの戻る操作は、Chrome にブラウザの「戻る」キーとして届く。
+- 全画面中は Chrome の「Esc で終了」の案内が出る。スマホには合わないので、消し方を探す。
