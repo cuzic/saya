@@ -1,4 +1,5 @@
 #!/bin/sh
+# usage: e2e.sh [試験スクリプト（既定は dev/e2e.py）]
 # Saya の結合試験。ホストで試験用コンポジタ testcomp を動かし、Docker（saya-dev）の公式 Chrome をそこへつなぐ。
 # 拡張はポリシー ExtensionInstallForcelist と 127.0.0.1 の updates.xml で入れる（製品と同じ方式）。
 set -eu
@@ -46,4 +47,4 @@ XDG_RUNTIME_DIR=$OUT/xdg "$R/dev/testcomp/target/debug/testcomp" saya-e2e "$OUT/
 sleep 0.5
 x -d -e CDP_PORT -e BRIDGE_SOCK=/work/dev/out/bridge.sock -e XDG_RUNTIME_DIR=/work/dev/out/xdg -e WAYLAND_DISPLAY=saya-e2e \
   $C /work/dev/run-chrome.sh "http://127.0.0.1:$HTTP/touch.html"
-python3 "$R/dev/e2e.py" "$OUT/bridge.sock" "$OUT/ctl.sock" "http://127.0.0.1:$HTTP" || { x $C sh -c 'grep -v dbus /tmp/chrome.log | tail -20'; exit 1; }
+python3 "${1:-$R/dev/e2e.py}" "$OUT/bridge.sock" "$OUT/ctl.sock" "http://127.0.0.1:$HTTP" || { x $C sh -c 'grep -v dbus /tmp/chrome.log | tail -20'; exit 1; }

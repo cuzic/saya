@@ -8,7 +8,7 @@
 //!
 //! usage: testcomp <wayland-socket-name> <control-socket-path>
 //! 制御は 1 行 1 命令で、応答も 1 行:
-//!   size W H | scale F | state normal|fullscreen | tap X Y | down SLOT X Y | move SLOT X Y | up SLOT
+//!   size W H | scale F | state normal|maximized|fullscreen | tap X Y | down SLOT X Y | move SLOT X Y | up SLOT
 //!   key EVDEV_CODE | preedit TEXT | commit TEXT | ime | info | requests     （座標と大きさは論理ピクセル）
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
@@ -63,6 +63,7 @@ struct State {
     size: (i32, i32),
     scale: f64,
     fullscreen: bool,
+    maximized: bool, // 全画面でないときに最大化の状態を付ける（本家 tawc の挙動）
     buffer: Option<(i32, i32, i32)>, // 最後に受け取った窓のバッファ（幅、高さ、buffer_scale）
     callbacks: Vec<WlCallback>,
     text_inputs: Vec<ZwpTextInputV3>,
@@ -84,12 +85,12 @@ impl State {
 
     fn configure(&mut self) {
         let Some(t) = &self.toplevel else { return };
-        let (size, fullscreen) = (self.size, self.fullscreen);
+        let (size, fullscreen, maximized) = (self.size, self.fullscreen, self.maximized);
         t.with_pending_state(|s| {
             s.size = Some(size.into());
             s.states.set(XdgState::Activated);
             if fullscreen { s.states.set(XdgState::Fullscreen); } else { s.states.unset(XdgState::Fullscreen); }
-            s.states.unset(XdgState::Maximized);
+            if maximized && !fullscreen { s.states.set(XdgState::Maximized); } else { s.states.unset(XdgState::Maximized); }
         });
         t.send_configure();
     }
@@ -153,6 +154,7 @@ impl State {
             }
             Some("state") => {
                 self.fullscreen = a.get(1) == Some(&"fullscreen");
+                self.maximized = a.get(1) == Some(&"maximized");
                 self.configure();
             }
             Some("tap") => {
@@ -430,6 +432,7 @@ fn main() {
         toplevel: None,
         size: (412, 892),
         scale: 2.625,
+        maximized: false,
         fullscreen: true, // kiosk の Chrome は、全画面の状態でないと通常の窓（最小幅 500）に戻る
         buffer: None,
         callbacks: vec![],
