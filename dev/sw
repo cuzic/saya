@@ -1,3 +1,0 @@
-#!/bin/sh
-# usage: ./sw <swaymsg args>  — コンテナ内の sway に命令する
-exec docker exec ${C:-saya-e2e} sh -c 'XDG_RUNTIME_DIR=/tmp/xdg SWAYSOCK=$(ls /tmp/xdg/sway-ipc.*) swaymsg "$@"' sh "$@"

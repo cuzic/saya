@@ -20,12 +20,13 @@ const ops = {
   'page.back': async () => { await chrome.tabs.goBack((await activeTab()).id); return true; },
   'page.forward': async () => { await chrome.tabs.goForward((await activeTab()).id); return true; },
   'page.reload': async () => { await chrome.tabs.reload((await activeTab()).id); return true; },
+  // 表示倍率。PC 向けの固定幅のページを縮めて全体を見せる。サイトごとに Chrome が覚える
+  'page.zoom': async ({ value }) => {
+    const { id } = await activeTab();
+    if (value !== undefined) await chrome.tabs.setZoom(id, value);
+    return chrome.tabs.getZoom(id);
+  },
   'page.exitFullscreen': () => inPage(() => document.fullscreenElement ? document.exitFullscreen().then(() => true) : false),
-  'video.rate': ({ value }) => inPage(v => {
-    const vs = [...document.querySelectorAll('video')];
-    vs.forEach(x => { x.playbackRate = v; });
-    return vs.map(x => x.playbackRate);
-  }, [value]),
 };
 
 let port;

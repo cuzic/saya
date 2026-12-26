@@ -1,0 +1,16 @@
+<!doctype html><meta name=viewport content="width=device-width">
+<title>touch</title>
+<style>body{margin:0;font:16px sans-serif;height:3000px;background:linear-gradient(#cde,#edc)}
+#b{position:fixed;left:0;top:0;width:200px;height:100px}#f{position:fixed;left:200px;top:0;width:100px;height:100px}</style>
+<button id=b>tap</button><button id=f>FS</button><input id=i style="position:fixed;left:0;top:120px;width:300px"><input id=j style="position:absolute;left:0;top:800px;width:300px">
+<script>
+const L = window.L = [];
+const log = s => L.push(s);
+for (const t of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'contextmenu', 'dblclick'])
+  addEventListener(t, e => log(`${t}:${e.pointerType ?? ''}:${e.target.id || e.target.tagName}`), true);
+addEventListener('scroll', () => { if (!L.includes('scroll')) log('scroll') });
+visualViewport.addEventListener('resize', () => log('vv:' + visualViewport.scale.toFixed(2)));
+f.onclick = () => document.documentElement.requestFullscreen().then(() => log('fs:ok'), e => log('fs:' + e.message));
+document.onfullscreenchange = () => log('fschange:' + !!document.fullscreenElement);
+addEventListener('keydown', e => log('key:' + e.key));
+</script>

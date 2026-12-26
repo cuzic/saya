@@ -1,0 +1,9 @@
+[package]
+name = "testcomp"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Headless Wayland compositor that applies Saya's window rules, driven over a control socket"
+
+[dependencies]
+smithay = { version = "0.7", default-features = false, features = ["wayland_frontend"] }

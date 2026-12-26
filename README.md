@@ -11,7 +11,9 @@
 |---|---|
 | `extension/` | ブリッジ拡張（MV3）。アプリの命令を実行し、タブと全画面の出来事を返す |
 | `bridge-host/` | Native Messaging ホスト（Rust、静的リンク）。標準入出力とアプリの Unix ソケットを素通しで中継する |
-| `dev/` | Docker 上の画面なし sway と x86 版 Chrome による開発用の検証環境 |
+| `config/chrome-flags.conf` | 製品で Chrome を起動するときのフラグ（根拠つき） |
+| `dev/testcomp/` | 試験用の画面なし Wayland コンポジタ（Smithay）。Saya のコンポジタが守る規則を実装し、制御ソケットからタッチ・キー・日本語入力・大きさを指示できる |
+| `dev/` | 結合試験。ホストの testcomp に、Docker の x86 版公式 Chrome をつなぐ |
 
 Android アプリ、tawc の fork、最小 rootfs はまだ無い（設計書の段階1〜3）。
 
@@ -21,7 +23,7 @@ Android アプリ、tawc の fork、最小 rootfs はまだ無い（設計書の
 
 - 命令 `{id, op, args}` → 応答 `{id, ok: true, result}` または `{id, ok: false, error}`
 - 出来事 `{event, ...}`: `tab.updated {tab}`, `tab.activated {tabId}`, `tab.removed {tabId}`, `page.fullscreen {value, tabId}`
-- 命令: `tabs.list`, `tabs.create {url}`, `tabs.activate {id}`, `tabs.close {id}`, `page.open {url}`, `page.back`, `page.forward`, `page.reload`, `page.exitFullscreen`, `video.rate {value}`
+- 命令: `tabs.list`, `tabs.create {url}`, `tabs.activate {id}`, `tabs.close {id}`, `page.open {url}`, `page.back`, `page.forward`, `page.reload`, `page.exitFullscreen`, `page.zoom {value?}`（表示倍率。サイトごとに Chrome が覚える）
 
 Native Messaging のホスト名は `dev.saya.bridge`。ソケットのパスは、アプリが Chrome を起動するときに環境変数 `BRIDGE_SOCK` で渡す（Chrome がホストに引き継ぐ）。
 
@@ -29,16 +31,26 @@ Native Messaging のホスト名は `dev.saya.bridge`。ソケットのパスは
 
 ```sh
 (cd bridge-host && cargo test)   # 中継の単体試験
-dev/e2e.sh                       # 拡張＋ホストの結合試験（Docker、公式 Chrome、kiosk）
+dev/e2e.sh                       # 結合試験: 拡張＋ホスト＋タッチ・全画面・日本語入力・大きさ（Docker、公式 Chrome、kiosk）
 ```
 
-`dev/e2e.sh` は `saya-dev` イメージを使う（`docker build -t saya-dev dev/`）。
+`dev/e2e.sh` は `saya-dev` イメージを使う（`docker build -t saya-dev dev/`）。testcomp はホストで動き、ソケットを `dev/out/` 経由でコンテナと共有する。
 拡張は製品と同じく、管理ポリシー ExtensionInstallForcelist と 127.0.0.1 の updates.xml で入れる。
 拡張の署名鍵 `dev/key.pem` は git に入れない。無ければ新しく作られ、拡張 ID も変わる。
-`KEEP=1` を付けると、失敗後もコンテナ `saya-e2e` が残る。
+`KEEP=1` を付けると、失敗後もコンテナ `saya-e2e` と testcomp が残る。testcomp は `dev/ctl.py dev/out/ctl.sock <命令>...` で手でも操作できる。
+
+## コンポジタが守る規則（試験で確認）
+
+- **xdg の状態は常に全画面にし、大きさだけを変える。** ネイティブのバーを出している通常の状態でも同じ。全画面の状態を外すと、kiosk の Chrome も通常の窓に戻る。そうなると窓枠と上部のバー（高さ 87）が出て、最小幅 500 に縛られる。全画面の状態なら、幅 300 でも指示どおりになる。
+- Chrome からの全画面・解除・最大化・大きさ変更の要求は受け付けず、configure を送り直す。kiosk の Chrome が要求するのは起動時の全画面だけで、ページの全画面では何も来ない。
+- タッチした面にキーボードのフォーカスを渡す（tawc と同じ）。これでページの全画面ボタンが効く。
+- 倍率は wp_fractional_scale で渡す。2.625 で devicePixelRatio 2.625、バッファは画素単位で正確になる。
+- 日本語入力は text-input-v3。Chrome 159 はフラグ無しで使う。入力欄をタップすると enable、他をタップすると disable が来るので、アプリはこれでソフトキーボードを出し入れする。
 
 ## 分かったこと（試験で確認）
 
+- タップは click（pointerType touch）、スワイプはスクロール、長押しは contextmenu、二本指はピンチ拡大になる。`--touch-events=enabled` が無いと、ページから `ontouchstart` が見えない。
+- デスクトップ版 Chrome は `<meta name=viewport>` を使わない。PC 向けの固定幅のページは、`page.zoom` で縮めて見せる。
+- 表示領域が縮んでも、入力中の欄を見える位置へスクロールしない。ブリッジ拡張のコンテンツスクリプトが補う。
 - 起動直後に開いたページには、コンテンツスクリプトが入らない。強制導入が起動の約 1.5 秒後のためで、導入時に既存タブへ注入して補う。
 - 利用者が操作していない履歴項目は、`page.back` で飛ばされる（Chrome の履歴介入）。戻り先が無いと `ok: false` が返る。
-- コンポジタ側の規則（キーボードフォーカス、リサイズ要求の拒否など）は設計書の「画面の大きさと全画面」を参照。`dev/` の sway と `dev/cdp.mjs` で再現できる。
