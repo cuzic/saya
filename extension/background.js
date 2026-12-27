@@ -52,9 +52,24 @@ const ops = {
 let port;
 const emit = (event, data) => port?.postMessage({ event, ...data });
 
+// 拡張からアプリへの問い合わせ。{call, op, args} を送り、アプリが {call, ok, result | error} で答える
+const calls = new Map();
+let nextCall = 0;
+const callApp = (op, args) => new Promise((resolve, reject) => {
+  if (!port) return reject(new Error('Saya app not connected'));
+  const call = ++nextCall;
+  const timer = setTimeout(() => { calls.delete(call); reject(new Error(`${op}: no answer`)); }, 5000);
+  calls.set(call, m => {
+    calls.delete(call); clearTimeout(timer);
+    m.ok ? resolve(m.result) : reject(new Error(m.error));
+  });
+  port.postMessage({ call, op, args });
+});
+
 function connect() {
   port = chrome.runtime.connectNative(HOST);
   port.onMessage.addListener(async m => {
+    if ('call' in m) return calls.get(m.call)?.(m); // アプリからの答え（callApp）
     const op = ops[m.op];
     try {
       if (!op) throw new Error(`unknown op: ${m.op}`);
@@ -78,4 +93,18 @@ chrome.runtime.onInstalled.addListener(async () => {
   for (const t of await chrome.tabs.query({})) {
     chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, files: ['content.js'] }).catch(() => {});
   }
+});
+
+// ほかの拡張からの問い合わせ（manifest に externally_connectable を書かないので、拡張からだけ届き、ウェブページからは届かない）。
+// {op, args} → {ok, result | error}。saya.hello で Saya の中かどうかと、使える命令を答える
+const APP_OPS = ['display.brightness', 'audio.volume']; // value（0〜1）を渡すと変え、省くと今の値。答えは今の値
+chrome.runtime.onMessageExternal.addListener((m, sender, reply) => {
+  (async () => {
+    if (m?.op === 'saya.hello') return { saya: true, version: chrome.runtime.getManifest().version, caps: APP_OPS };
+    if (!APP_OPS.includes(m?.op)) throw new Error(`unknown op: ${m?.op}`);
+    const value = m.args?.value;
+    if (value !== undefined && !(typeof value === 'number' && value >= 0 && value <= 1)) throw new Error('value must be a number in 0..1');
+    return callApp(m.op, value === undefined ? {} : { value });
+  })().then(result => reply({ ok: true, result }), e => reply({ ok: false, error: String(e?.message ?? e) }));
+  return true;
 });

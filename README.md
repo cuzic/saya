@@ -108,3 +108,13 @@ cd ../saya-tawc
 - kiosk の Chrome はセッションを書かず、起動し直すと新しいタブで戻る（`--restore-last-session` も `RestoreOnStartup` も効かない）。
 - kiosk にはツールバーが無いので、Saya のバーのタブ一覧の「拡張…」から、拡張のポップアップや設定のページをタブで開く（ブリッジの `ext.list` と `ext.open`。一覧は `saya-ext.sh` が書く `/srv/www/ext/index.json`）。ポップアップは開いたタブ自身を「いま表示中のタブ」と取り違えるので、元のタブの ID を `?tab=` で渡す。拡張は `new URLSearchParams(location.search).get('tab')` があればそのタブを使う（caption-gear はそうしている）。
 - rootfs の中の Chrome の DevTools（`--remote-debugging-port`）は、HTTP に応えない（未解決）。
+
+## ほかの拡張から Saya に頼む
+
+ブリッジの拡張（ID `oogkekedolpdokkkpfhihcdgokpkcjbg`。`dev/key.pem` で決まるので作り直さない）は、ほかの拡張からの `chrome.runtime.sendMessage(ID, {op, args})` を受ける（`onMessageExternal`。`externally_connectable` を書かないので、拡張からだけ届き、ウェブページからは届かない）。答えは `{ok, result | error}`。普通の Chrome ではブリッジがいないので、`sendMessage` が失敗する（そこで Saya の外と分かる）。
+
+- `saya.hello` → `{saya: true, version, caps: ['display.brightness', 'audio.volume']}`
+- `display.brightness` `{value?}`: 窓だけの明るさ（`WindowManager.LayoutParams.screenBrightness`、0〜1）。システムの設定は変えず、Saya を出ると元に戻る。`value` を省くと今の値（窓で決めていなければ、システムの設定の目安）。
+- `audio.volume` `{value?}`: メディアの音量（`STREAM_MUSIC`、0〜1）。Android の音量表示は出さない（拡張が自分で出す）。答えは段階に丸めた後の値。
+
+ブリッジは `{call, op, args}` でアプリに中継し、アプリが `{call, ok, result | error}` で答える（`SayaDevice.kt`）。`dev/probe-ext` は、入れると一通り問い合わせて、答えを rootfs の HTTP のログへ送る試し用の拡張。

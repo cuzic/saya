@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Saya probe",
+  "version": "0.1.0",
+  "description": "ブリッジの外部からの問い合わせ（onMessageExternal）を試す。結果を rootfs の HTTP のログへ送る",
+  "background": { "service_worker": "background.js" },
+  "host_permissions": ["http://127.0.0.1/*"]
+}
