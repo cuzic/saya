@@ -85,6 +85,7 @@ Xperia 1 V（XQ-DQ44、SM8550・Adreno 740、Android 15）で確かめた。APK 
 - 音: tawc fork に参照 fork の PipeWire ブリッジ（tawc-audio）を移した。rootfs に `pipewire pipewire-alsa pipewire-pulse wireplumber libpulse0` を入れると、Chrome の音が `Android audio output` を通って Android の AudioTrack（USAGE_MEDIA）で鳴る（`dev/www/sound.html` のボタンで 440Hz を鳴らす）。マイクは無い。
 - 背景に回しても、Chrome はページを表示中とみなして動画を解読し続けていた（720p で約 30%、画面を消しても続く）。tawc は `suspended` を送るが、Chrome 159 はこれをページの非表示に結び付けない。そこでアプリが止まるとき（`onStop`）にブリッジの `window.visible` で窓を最小化し、戻るとき元の状態に戻す。背景では 1% 前後になり、ページは `hidden` になる（音の無い動画は Chrome が止め、戻ると再開する）。
 - 画面の縁が赤紫に光るのは tawc のデバッグ機能（SHM のバッファを色で示す。debug ビルドだけ既定で有効）。設定の「Tint buffers based on type」で消える。
+- Linux の中の Mesa の描画部品（mesa-libgallium、LLVM、z3 など約 210 MB）は外す（`android-build/no-gallium.sh`、`rootfs-setup.sh` が呼ぶ）。Chrome は GPU を使えずソフトウェアで描き、libgbm しか読み込まないため。libgbm1 は今の版で止める。実機で 720p30 の再生が外す前と同じだと確かめた（1,192 コマ中 3 コマ落ち）。
 - 横向きでは、ステータスバー・ナビゲーションバー・Saya のバーをすべて隠し、Chrome を画面全体（1280x548）に出す。端からのスワイプでシステムのバーが一時的に出る（最初のスワイプでホームに飛ばない）。Saya のバーは縦向きで出る。Android は一時的なバーの表示をアプリに知らせないので、バーをそれに合わせて出すことはできない（知らせる方式にすると、端からのスワイプがそのままホームに行く）。
 - 端末がロック中やほかのアプリが前面のときに Chrome の窓ができると、Android が画面の起動を黙って止める。3 秒たっても画面ができなければ、「A window is ready」の通知を出し、タップで開く。
 - `rootfs-run.sh` は、`TAWC_OP_TITLE=` を空で渡さないと、実行のたびにログ画面を前面に出す。

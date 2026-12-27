@@ -18,5 +18,6 @@ sh "$SAYA/android-build/saya-ext.sh" sync  # 強制導入のポリシーと upda
 R "echo '{\"name\":\"dev.saya.bridge\",\"description\":\"Saya bridge\",\"path\":\"/opt/saya/bridge-host\",\"type\":\"stdio\",\"allowed_origins\":[\"chrome-extension://$ID/\"]}' > /etc/opt/chrome/native-messaging-hosts/dev.saya.bridge.json"
 for f in "$SAYA"/dev/www/*.html; do R "cat > /srv/www/$(basename "$f")" < "$f"; done
 R "cat > /opt/saya/cdp.py" < "$SAYA/dev/cdp.py"
+R "sh -s" < "$SAYA/android-build/no-gallium.sh"
 R "pkill -x chrome; [ -f /tmp/http.pid ] && kill \$(cat /tmp/http.pid); setsid nohup python3 -m http.server $PORT -d /srv/www -b 127.0.0.1 >/tmp/http.log 2>&1 </dev/null & echo \$! > /tmp/http.pid; sleep 0.5; echo BRIDGE_SOCK=\$BRIDGE_SOCK"
 R "setsid nohup google-chrome $(sed 's/#.*//' "$SAYA/config/chrome-flags.conf" | tr '\n' ' ') ${CHROME_EXTRA:-} --user-data-dir=/root/prof-$(date +%s) --remote-debugging-port=9222 http://127.0.0.1:$PORT/touch.html >/tmp/chrome.log 2>&1 </dev/null & sleep 1; echo chrome started"
