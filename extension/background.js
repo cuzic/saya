@@ -50,8 +50,35 @@ const ops = {
     url.searchParams.set('tab', tab);
     return (await chrome.tabs.create({ url: url.href })).id;
   },
+  // Android の自動入力で得たログイン情報を、今のページの入力欄に入れる（SayaLogin）。
+  // ダイアログを開いた後に別のサイトへ移っていたら入れない
+  'page.fillLogin': async ({ host, username, password }) => {
+    const tab = await activeTab();
+    if (new URL(tab.url).host !== host) throw new Error(`ページが ${host} ではなくなった`);
+    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: fillLogin, args: [username, password] });
+    if (!result.user && !result.pass) throw new Error('ログインの入力欄が見つからない');
+    return result;
+  },
   'page.exitFullscreen': () => inPage(() => document.fullscreenElement ? document.exitFullscreen().then(() => true) : false),
 };
+
+// ページの中で動く。見えている入力欄に、React などのフォームも気付くように値を入れる
+function fillLogin(username, password) {
+  const shown = el => el.offsetParent !== null && !el.disabled && !el.readOnly;
+  const inputs = [...document.querySelectorAll('input')].filter(shown);
+  const pass = inputs.find(el => el.type === 'password');
+  const user = inputs.find(el => /username|email/.test(el.autocomplete) || el.type === 'email') ??
+    inputs.slice(0, pass ? inputs.indexOf(pass) : inputs.length).reverse().find(el => ['text', 'tel', ''].includes(el.type));
+  const set = (el, value) => {
+    if (!el || !value) return false;
+    el.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, value);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  };
+  return { user: set(user, username), pass: set(pass, password) };
+}
 
 let port;
 const emit = (event, data) => port?.postMessage({ event, ...data });

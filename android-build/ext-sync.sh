@@ -36,6 +36,9 @@ list=$(for v in *.ver; do [ -e "$v" ] && printf '"%s;http://127.0.0.1:%s/updates
 # Chrome はポリシーのディレクトリを見張っていて、変わると読み直す（新しい拡張は数秒で入る）
 # 3rdparty はブリッジ（oogk…）に一覧の URL を渡す（chrome.storage.managed）
 echo "{\"ExtensionInstallForcelist\":[${list%,}],\"3rdparty\":{\"extensions\":{\"oogkekedolpdokkkpfhihcdgokpkcjbg\":{\"index\":\"http://127.0.0.1:$PORT/ext/index.json\"}}}}" > /etc/opt/chrome/policies/managed/saya.json
+# 起動したときに開くページ（持ち主の依頼で Netflix）。recommended なので、ほかのポリシーで上書きできる
+mkdir -p /etc/opt/chrome/policies/recommended
+echo '{"RestoreOnStartup":4,"RestoreOnStartupURLs":["https://www.netflix.com/"],"HomepageLocation":"https://www.netflix.com/"}' > /etc/opt/chrome/policies/recommended/saya.json
 if [ -n "$changed" ] && [ -d "$PROF" ] && ! pgrep -x chrome >/dev/null; then
   python3 $S/forget-ext.py "$PROF" $changed
 fi
