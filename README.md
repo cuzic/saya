@@ -4,7 +4,19 @@
 
 公式の Arm64 版 Chrome を無改造で Android 上に動かし、ネイティブ UI で囲むアプリ。
 
-## 構成
+## 入れ方（リリース版）
+
+GitHub Releases の APK（`io.github.cuzic.saya`）を入れて開くと、何をダウンロードするかの説明が出る。
+「準備する」を選ぶと、アプリが Debian sid を入れ、その中で `android-build/setup.sh` を動かす。
+setup.sh は、Google のリポジトリから Chrome を入れ、要らない部品を外し（`slim-rootfs.sh`）、ブリッジと拡張を置く。
+Ruby Captions は、説明の画面で選んだときだけ入る。準備は 2 分ほどで終わる（Xperia 1 V、Wi-Fi）。
+
+- APK の中身は tawc の fork（https://github.com/cuzic/tawc のブランチ `saya`）。
+  `android-build/saya-assets.sh <fork>` が、setup.sh などのスクリプト、ブリッジ、拡張の CRX を fork の `app/src/main/assets/saya` に置く。
+  そのあと fork で `assembleRelease` する（例: `./gradlew -PtawcAbis=arm64-v8a -PtawcXwayland=false -PtawcGraphics=libhybris,cpu assembleRelease`）。
+- アプリを更新すると、`/opt/saya` が入れ直され、Chrome の次の起動で拡張も新しい版になる（`ext-sync.sh`）。
+- 拡張を配る HTTP のポートは、rootfs ごとにランダムに決める（`/etc/saya/port`）。ループバックは端末の全アプリで共有だから。
+
 
 | 場所 | 中身 |
 |---|---|
