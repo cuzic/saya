@@ -1,0 +1,11 @@
+<!doctype html><meta name=viewport content="width=device-width"><title>sound</title>
+<!-- 音の確認: ボタンで 440Hz を鳴らす（自動再生の制限があるのでタップが要る） -->
+<button id=b style="width:100%;height:200px;font-size:40px">鳴らす</button><p id=s></p>
+<script>
+b.onclick = () => {
+  const c = new AudioContext(), o = c.createOscillator();
+  o.frequency.value = 440; o.connect(c.destination); o.start(); o.stop(c.currentTime + 3);
+  s.textContent = 'state=' + c.state + ' rate=' + c.sampleRate + ' latency=' + c.baseLatency;
+  fetch('/log?' + new URLSearchParams({ audio: c.state, rate: c.sampleRate }));
+};
+</script>

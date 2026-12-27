@@ -5,7 +5,7 @@
 let last = null;
 setInterval(() => {
   const q = v.getVideoPlaybackQuality();
-  const cur = { t: v.currentTime.toFixed(1), total: q.totalVideoFrames, dropped: q.droppedVideoFrames, w: v.videoWidth, h: v.videoHeight };
+  const cur = { t: v.currentTime.toFixed(1), total: q.totalVideoFrames, dropped: q.droppedVideoFrames, w: v.videoWidth, h: v.videoHeight, vis: document.visibilityState, paused: v.paused };
   fetch('/log?' + new URLSearchParams(cur));
   last = cur;
 }, 10000);

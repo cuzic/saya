@@ -31,3 +31,5 @@ RUN sdkmanager 'build-tools;35.0.0' >/dev/null
 RUN apt-get update && apt-get install -y --no-install-recommends gawk python3-websocket && rm -rf /var/lib/apt/lists/*
 # ホストのユーザー ID で動かす（成果物をホストのユーザーの持ち物にする）ので、キャッシュを誰でも書けるようにする
 RUN chmod -R a+rwX /opt/cargo /opt/rustup && mkdir -p /home/b/.gradle /home/b/.android && chmod -R 777 /home/b
+# tawc-audio（audiobridge/build.sh）は PipeWire のヘッダーだけを使う（aarch64-linux-gnu-gcc でクロスコンパイル）
+RUN apt-get update && apt-get install -y --no-install-recommends libpipewire-0.3-dev && rm -rf /var/lib/apt/lists/*
