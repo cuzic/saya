@@ -12,14 +12,9 @@ ID=oogkekedolpdokkkpfhihcdgokpkcjbg; PORT=8766
 n=0; until R true >/dev/null 2>&1; do n=$((n+1)); [ $n -lt 30 ] || exit 1; sleep 1; done
 R "mkdir -p /opt/saya /etc/opt/chrome/policies/managed /etc/opt/chrome/native-messaging-hosts /srv/www"
 R "cat > /opt/saya/bridge-host && chmod 755 /opt/saya/bridge-host" < "$BRIDGE_HOST"
-R "cat > /srv/www/bridge.crx" < "$CRX"
-R "cat > /srv/www/updates.xml" <<X
-<?xml version='1.0' encoding='UTF-8'?>
-<gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>
-  <app appid='$ID'><updatecheck codebase='http://127.0.0.1:$PORT/bridge.crx' version='0.1.0'/></app>
-</gupdate>
-X
-R "echo '{\"ExtensionInstallForcelist\":[\"$ID;http://127.0.0.1:$PORT/updates.xml\"]}' > /etc/opt/chrome/policies/managed/bridge.json"
+VER=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$SAYA/extension/manifest.json")
+R "mkdir -p /srv/www/ext && cat > /srv/www/ext/$ID.crx && echo $VER > /srv/www/ext/$ID.ver" < "$CRX"
+sh "$SAYA/android-build/saya-ext.sh" sync  # 強制導入のポリシーと updates.xml（saya-ext.sh で入れた拡張も含める）
 R "echo '{\"name\":\"dev.saya.bridge\",\"description\":\"Saya bridge\",\"path\":\"/opt/saya/bridge-host\",\"type\":\"stdio\",\"allowed_origins\":[\"chrome-extension://$ID/\"]}' > /etc/opt/chrome/native-messaging-hosts/dev.saya.bridge.json"
 for f in "$SAYA"/dev/www/*.html; do R "cat > /srv/www/$(basename "$f")" < "$f"; done
 R "cat > /opt/saya/cdp.py" < "$SAYA/dev/cdp.py"

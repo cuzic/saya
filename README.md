@@ -89,3 +89,21 @@ Xperia 1 V（XQ-DQ44、SM8550・Adreno 740、Android 15）で確かめた。APK 
 - `rootfs-run.sh` は、`TAWC_OP_TITLE=` を空で渡さないと、実行のたびにログ画面を前面に出す。
 - Netflix: ログインして再生でき、絵も音も出る（Widevine は Chrome が自分で取ってくるものをそのまま使う）。統計表示（Ctrl+Alt+Shift+D）では AV1 の 1280x720・23.976fps、落ちたフレームは出だしの 18/1065。CPU は Chrome が約 100%、tawc が 16%、SurfaceFlinger が 17%。
 - 経路 C（`--in-process-gpu`）: 参照 fork の libhybris パッチを、こちらの libhybris（tawc-13-Oct-2026-1）に合わせて当てた（`deps/libhybris` のブランチ `saya-in-process-gpu`、APK には入れていない）。rootfs の `/opt/hybris-trial` に置き、Chrome にだけ `HYBRIS_EGLPLATFORM_DIR` と `LD_LIBRARY_PATH`（`gl-shims` も含める）で渡した。GL は初期化でき `android_wlegl` のバッファも作られるが、Adreno 740 と Chrome 159 では SharedImage（BGRA_8888、DisplayRead|RasterWrite）を作れず、画面は空のまま。`--use-gl=angle --use-angle=gles` でも同じ。参照 fork の試し（Mali、Chromium 156）でも静止時の CPU が高くて見送られた道なので、ここで止める。
+
+## 拡張の sideload（Android）
+
+`android-build/saya-ext.sh` が、展開済みの拡張のディレクトリを CRX に詰めて rootfs の Chrome に入れる。tawc fork の中で、`rootfs-setup.sh` と同じ環境変数（`ANDROID_SERIAL`、`TAWC_INSTALL_ID` など）で動かす。
+
+```sh
+cd ../saya-tawc
+../saya/android-build/saya-ext.sh add ~/src/caption-gear/dist/extension   # 入れる・入れ直す
+../saya/android-build/saya-ext.sh ls                                      # ID と版
+../saya/android-build/saya-ext.sh rm <ID>
+```
+
+- Chrome 159 は `--load-extension` を受け付けないので、ブリッジと同じく強制導入のポリシー（`ExtensionInstallForcelist`）と rootfs の HTTP（`/srv/www/ext/`、`updates.xml`）で入れる。ブリッジもここに並ぶ。
+- 鍵は拡張ごとに `dev/ext-keys/<name>.pem`（無ければ作る。git には入れない）。鍵が同じなら ID は変わらない。版は manifest の版に 4 桁目（詰めるたびに増える）を足すので、版を上げなくても更新として入る。
+- 新しい拡張は、ポリシーを書くと Chrome がディレクトリの変化に気づいて数秒で入れる。更新は、Chrome が強制導入の拡張を数時間おきにしか確かめず、起動しても確かめないので、Chrome を止めて導入記録を消し（`forget-ext.py`。`chrome.storage` は残す）、同じ引数で起動し直して入れ直させる。消さないと前の service worker が残って古い background が動き続けるので、プロファイルの `Service Worker` も消す（サイトの service worker は次に開いたとき登録し直される）。
+- kiosk の Chrome はセッションを書かず、起動し直すと新しいタブで戻る（`--restore-last-session` も `RestoreOnStartup` も効かない）。
+- kiosk にはツールバーが無いので、Saya のバーのタブ一覧の「拡張…」から、拡張のポップアップや設定のページをタブで開く（ブリッジの `ext.list` と `ext.open`。一覧は `saya-ext.sh` が書く `/srv/www/ext/index.json`）。ポップアップは開いたタブ自身を「いま表示中のタブ」と取り違えるので、元のタブの ID を `?tab=` で渡す。拡張は `new URLSearchParams(location.search).get('tab')` があればそのタブを使う（caption-gear はそうしている）。
+- rootfs の中の Chrome の DevTools（`--remote-debugging-port`）は、HTTP に応えない（未解決）。

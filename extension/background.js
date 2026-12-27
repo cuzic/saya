@@ -36,6 +36,16 @@ const ops = {
     }
     return true;
   },
+  // saya-ext.sh で入れた拡張の一覧（名前とポップアップ・設定のページ）。
+  'ext.list': async () => (await fetch('http://127.0.0.1:8766/ext/index.json', { cache: 'no-store' })).json(),
+  // 拡張のページを新しいタブで開く。kiosk にはツールバーが無く、ポップアップを出せないため。
+  // ポップアップは自分を開いたタブを「いま表示中のタブ」で探すので、元のタブの ID を ?tab= で渡す
+  'ext.open': async ({ id, page }) => {
+    const { id: tab } = await activeTab();
+    const url = new URL(`chrome-extension://${id}/${page}`);
+    url.searchParams.set('tab', tab);
+    return (await chrome.tabs.create({ url: url.href })).id;
+  },
   'page.exitFullscreen': () => inPage(() => document.fullscreenElement ? document.exitFullscreen().then(() => true) : false),
 };
 
