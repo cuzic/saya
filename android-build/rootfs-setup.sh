@@ -19,5 +19,9 @@ R "echo '{\"name\":\"dev.saya.bridge\",\"description\":\"Saya bridge\",\"path\":
 for f in "$SAYA"/dev/www/*.html; do R "cat > /srv/www/$(basename "$f")" < "$f"; done
 R "cat > /opt/saya/cdp.py" < "$SAYA/dev/cdp.py"
 R "sh -s" < "$SAYA/android-build/slim-rootfs.sh"
+R "cat > /opt/saya/chrome-flags.conf" < "$SAYA/config/chrome-flags.conf"
+R "cat > /opt/saya/saya-chrome && chmod 755 /opt/saya/saya-chrome" < "$SAYA/android-build/saya-chrome"
+# ランチャーの「Google Chrome」を saya-chrome に向ける（/usr/local の .desktop が /usr/share のものより先に読まれる）
+R "mkdir -p /usr/local/share/applications && sed 's|^Exec=/usr/bin/google-chrome-stable|Exec=/opt/saya/saya-chrome|' /usr/share/applications/google-chrome.desktop > /usr/local/share/applications/google-chrome.desktop"
 R "pkill -x chrome; [ -f /tmp/http.pid ] && kill \$(cat /tmp/http.pid); setsid nohup python3 -m http.server $PORT -d /srv/www -b 127.0.0.1 >/tmp/http.log 2>&1 </dev/null & echo \$! > /tmp/http.pid; sleep 0.5; echo BRIDGE_SOCK=\$BRIDGE_SOCK"
 R "setsid nohup google-chrome $(sed 's/#.*//' "$SAYA/config/chrome-flags.conf" | tr '\n' ' ') ${CHROME_EXTRA:-} --user-data-dir=/root/prof-$(date +%s) --remote-debugging-port=9222 http://127.0.0.1:$PORT/touch.html >/tmp/chrome.log 2>&1 </dev/null & sleep 1; echo chrome started"

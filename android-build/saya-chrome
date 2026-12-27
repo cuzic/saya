@@ -1,0 +1,4 @@
+#!/bin/sh
+# Saya の Chrome。config/chrome-flags.conf のフラグで起動する（rootfs-setup.sh が /opt/saya に置き、ランチャーの「Google Chrome」もこれを通す）。
+# プロファイルは /root/.config/google-chrome（Chrome の既定）。動いていれば、引数の URL はその Chrome のタブで開く。
+exec /usr/bin/google-chrome-stable $(sed 's/#.*//' /opt/saya/chrome-flags.conf) "$@"
