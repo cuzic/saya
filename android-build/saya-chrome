@@ -1,4 +1,8 @@
 #!/bin/sh
-# Saya の Chrome。config/chrome-flags.conf のフラグで起動する（rootfs-setup.sh が /opt/saya に置き、ランチャーの「Google Chrome」もこれを通す）。
+# Saya の Chrome。/opt/saya/chrome-flags.conf のフラグで起動する（ランチャーの「Google Chrome」もこれを通す。setup.sh）。
 # プロファイルは /root/.config/google-chrome（Chrome の既定）。動いていれば、引数の URL はその Chrome のタブで開く。
+# 先に、拡張を配る HTTP を起こし、アプリが置いた拡張を登録する。
+pgrep -f '[h]ttp.server 8766' >/dev/null ||
+  setsid python3 -m http.server 8766 -d /srv/www -b 127.0.0.1 >/tmp/saya-http.log 2>&1 </dev/null &
+sh /opt/saya/ext-sync.sh >/tmp/saya-ext-sync.log 2>&1 || true
 exec /usr/bin/google-chrome-stable $(sed 's/#.*//' /opt/saya/chrome-flags.conf) "$@"
