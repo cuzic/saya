@@ -83,7 +83,7 @@ Xperia 1 V（XQ-DQ44、SM8550・Adreno 740、Android 15）で確かめた。APK 
 - タップ、文字入力、ページの全画面（バーが隠れ、戻る操作で戻る）、アドレス欄での移動、戻る、タブ一覧が、emulator と同じく動く。画面の回転にも追従する。
 - 静止したページでは CPU をほぼ使わない（Chrome 0%、tawc 0.1%）。720p30 の H.264 は落ちるフレーム無しで再生でき、Chrome が約 110%、tawc が約 13% を使う（`dev/www/play.html` が 10 秒ごとにフレーム数を HTTP のログへ送る）。
 - 音: tawc fork に参照 fork の PipeWire ブリッジ（tawc-audio）を移した。rootfs に `pipewire pipewire-alsa pipewire-pulse wireplumber libpulse0` を入れると、Chrome の音が `Android audio output` を通って Android の AudioTrack（USAGE_MEDIA）で鳴る（`dev/www/sound.html` のボタンで 440Hz を鳴らす）。マイクは無い。
-- 背景に回しても、Chrome は動画を解読し続ける（720p で約 30%、画面を消しても続く）。tawc は `suspended` を送るが、Chrome 159 はこれをページの非表示に結び付けない。未解決。
+- 背景に回しても、Chrome はページを表示中とみなして動画を解読し続けていた（720p で約 30%、画面を消しても続く）。tawc は `suspended` を送るが、Chrome 159 はこれをページの非表示に結び付けない。そこでアプリが止まるとき（`onStop`）にブリッジの `window.visible` で窓を最小化し、戻るとき元の状態に戻す。背景では 1% 前後になり、ページは `hidden` になる（音の無い動画は Chrome が止め、戻ると再開する）。
 - 画面の縁が赤紫に光るのは tawc のデバッグ機能（SHM のバッファを色で示す。debug ビルドだけ既定で有効）。設定の「Tint buffers based on type」で消える。
 - 端末がロック中に Chrome を起動すると、アプリの画面が作られない。ロックを外してから起動し直す。
 - `rootfs-run.sh` は、`TAWC_OP_TITLE=` を空で渡さないと、実行のたびにログ画面を前面に出す。

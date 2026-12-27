@@ -11,6 +11,7 @@ const inPage = async (func, args = []) =>
   (await chrome.scripting.executeScript({ target: { tabId: (await activeTab()).id }, world: 'MAIN', func, args }))[0].result;
 const tabInfo = ({ id, url, title, active }) => ({ id, url, title, active });
 
+const shown = new Map(); // 最小化する前の窓の状態
 const ops = {
   'tabs.list': async () => (await chrome.tabs.query({})).map(tabInfo),
   'tabs.create': async ({ url }) => (await chrome.tabs.create({ url })).id,
@@ -25,6 +26,15 @@ const ops = {
     const { id } = await activeTab();
     if (value !== undefined) await chrome.tabs.setZoom(id, value);
     return chrome.tabs.getZoom(id);
+  },
+  // アプリが背景に回ったら最小化して、Chrome にページを非表示と分からせる（動画の解読や描画を止める）。
+  // コンポジタの suspended を Chrome 159 は非表示に結び付けないため
+  'window.visible': async ({ value }) => {
+    for (const w of await chrome.windows.getAll()) {
+      if (!value && w.state !== 'minimized') { shown.set(w.id, w.state); await chrome.windows.update(w.id, { state: 'minimized' }); }
+      if (value && w.state === 'minimized') await chrome.windows.update(w.id, { state: shown.get(w.id) ?? 'fullscreen' });
+    }
+    return true;
   },
   'page.exitFullscreen': () => inPage(() => document.fullscreenElement ? document.exitFullscreen().then(() => true) : false),
 };
