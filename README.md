@@ -3,7 +3,6 @@
 中身の Chrome には手を入れず、外側だけを誂える。動画の操作などの機能は Chrome 拡張で実現し、Saya はシェルに徹する。
 
 公式の Arm64 版 Chrome を無改造で Android 上に動かし、ネイティブ UI で囲むアプリ。
-設計書: Claude Doc「Android 向け Chrome シェル設計書（tawc＋tawcroot 方式）」 https://claude.ai/artifact/3oEjeeFTiKUZbS6hLD1Phq
 
 ## 構成
 
@@ -57,7 +56,7 @@ dev/e2e.sh                       # 結合試験: 拡張＋ホスト＋タッチ�
 
 ## Android（emulator）
 
-`android-build/` に、tawc の fork（`/home/cuzic/src/saya-tawc`、ブランチ `saya`）を組んで x86_64 の emulator で動かす道具がある。
+`android-build/` に、tawc の fork（https://github.com/cuzic/tawc のブランチ `saya`。このリポジトリの隣の `saya-tawc` に置く想定）を組んで x86_64 の emulator で動かす道具がある。
 
 ```sh
 docker build -t saya-android-build android-build/                 # SDK・NDK・emulator 入りのビルド環境

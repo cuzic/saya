@@ -1,6 +1,7 @@
 #!/bin/sh
 # saya-emu コンテナ内: ページの全画面 → 没入表示 → 戻る、を本物の入力で確かめる
-P() { CDP_PORT=9222 URLMATCH=touch.html python3 /home/cuzic/src/saya/dev/cdp.py "$1"; }
+SAYA=$(cd "$(dirname "$0")/.." && pwd)
+P() { CDP_PORT=9222 URLMATCH=touch.html python3 "$SAYA/dev/cdp.py" "$1"; }
 S() { P 'JSON.stringify([innerWidth,innerHeight,!!document.fullscreenElement])'; }
 echo "before: $(S)"
 adb shell input tap 500 236; sleep 2
