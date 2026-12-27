@@ -64,7 +64,7 @@ docker build -t saya-android-build android-build/                 # SDK・NDK・
 android-build/build-tawc.sh ../saya-tawc                         # x86_64・CPU 描画・Xwayland なしで APK を組む
 ```
 
-emulator は `saya-emu` コンテナで `-no-window` で動かす（`/dev/kvm` を渡す）。rootfs は `saya-dev` イメージを `docker export` し、tawc の import 動作でカスタムディストロ `saya` として取り込む。`android-build/emu-setup.sh` がブリッジ一式（bridge-host、強制導入ポリシー、CRX を配る HTTP）を置いて Chrome を起動し、`android-build/emu-fs-test.sh` が本物の入力で全画面と戻る操作を確かめる。拡張を変えたら `dev/e2e.sh` で CRX を組み直し、tawc fork の `build/` に写す（準備スクリプトは毎回新しいプロファイルで Chrome を起動する）。
+emulator は `saya-emu` コンテナで `-no-window` で動かす（`/dev/kvm` を渡す）。rootfs は `saya-dev` イメージを `docker export` し、tawc の import 動作でカスタムディストロ `saya` として取り込む。`android-build/emu-setup.sh` が APK を入れ直し、`android-build/rootfs-setup.sh` でブリッジ一式（bridge-host、強制導入ポリシー、CRX を配る HTTP）を置いて Chrome を起動する。`android-build/emu-fs-test.sh` が本物の入力で全画面と戻る操作を確かめる。拡張を変えたら `dev/e2e.sh` で CRX を組み直し、tawc fork の `build/` に写す（準備スクリプトは毎回新しいプロファイルで Chrome を起動する）。
 
 emulator（Android 16、1080x2340、tawc の倍率 2.0）で確かめたこと:
 
@@ -74,3 +74,14 @@ emulator（Android 16、1080x2340、tawc の倍率 2.0）で確かめたこと:
 - 全画面に入った直後、Chrome の「Esc で終了」の案内が数秒だけ出る。ページの全画面では kiosk でも必ず出す作り（`ExclusiveAccessManager::GetExclusiveAccessExitBubbleType`）で、消すフラグは無い。数秒で消えるので、そのままにする。
 - 下端に Saya のバー（戻る・進む・アドレス欄・再読み込み・タブ一覧）がある。タブ一覧では、項目のタップで切り替え、長押しで閉じる。Chrome は kiosk なので、ブラウザの UI はこれだけ。アドレス欄は、スキームのある文字列はそのまま、ホスト名らしいものには https（localhost と IP アドレスには http）を付け、それ以外は検索として開く。ページの全画面中はバーを隠す。`android-build/emu-bar-test.sh` が本物の入力で確かめる。
 - 一度も操作していない履歴の項目は、Chrome の介入で「戻る」に飛ばされる（`page.back` が「Cannot find a next page in history」で失敗する）。試験ではページを一度タップしてから移動する。
+
+## Android（実機）
+
+Xperia 1 V（XQ-DQ44、SM8550・Adreno 740、Android 15）で確かめた。APK は `build-tawc.sh ../saya-tawc --abi=arm64-v8a --graphics=libhybris,cpu --no-xwayland` で組み、rootfs は tawc のインストーラーで Debian sid を入れ、Google Chrome（arm64 の deb）と python3 を apt で足した。bridge-host は `saya-android-build` コンテナで `aarch64-unknown-linux-musl` 向けに組む（リンカは rust-lld）。準備は emulator と同じ `rootfs-setup.sh`（`BRIDGE_HOST` と `CRX` を渡す）。
+
+- Chrome 159 の GPU プロセスは EGL を初期化できずに終わり、ソフトウェア描画で動く（経路 A）。
+- タップ、文字入力、ページの全画面（バーが隠れ、戻る操作で戻る）、アドレス欄での移動、戻る、タブ一覧が、emulator と同じく動く。画面の回転にも追従する。
+- 静止したページでは CPU をほぼ使わない（Chrome 0%、tawc 0.1%）。720p30 の H.264 は落ちるフレーム無しで再生でき、Chrome が約 110%、tawc が約 13% を使う（`dev/www/play.html` が 10 秒ごとにフレーム数を HTTP のログへ送る）。
+- 画面の縁が赤紫に光るのは tawc のデバッグ機能（SHM のバッファを色で示す。debug ビルドだけ既定で有効）。設定の「Tint buffers based on type」で消える。
+- 端末がロック中に Chrome を起動すると、アプリの画面が作られない。ロックを外してから起動し直す。
+- `rootfs-run.sh` は、`TAWC_OP_TITLE=` を空で渡さないと、実行のたびにログ画面を前面に出す。

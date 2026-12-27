@@ -1,0 +1,12 @@
+<!doctype html><title>play</title>
+<!-- 動画を流し、10 秒ごとに描画・欠落フレーム数をサーバーのログに送る（DevTools が使えない端末向け） -->
+<video id=v src=bbb720.mp4 muted loop autoplay playsinline style="width:100%"></video>
+<script>
+let last = null;
+setInterval(() => {
+  const q = v.getVideoPlaybackQuality();
+  const cur = { t: v.currentTime.toFixed(1), total: q.totalVideoFrames, dropped: q.droppedVideoFrames, w: v.videoWidth, h: v.videoHeight };
+  fetch('/log?' + new URLSearchParams(cur));
+  last = cur;
+}, 10000);
+</script>
