@@ -14,7 +14,7 @@
 set -e
 SAYA=$(cd "$(dirname "$0")/.." && pwd)
 R() { TAWC_OP_TITLE= scripts/rootfs-run.sh "$@"; }
-PORT=8766
+PORT='$(cat /etc/saya/port 2>/dev/null || echo 8766)'  # rootfs の中で展開する（ext-sync.sh が決めたポート）
 # ext の中身から updates.xml とポリシーを作り直す。Chrome はポリシーのディレクトリを見張っていて、変わると読み直す
 SYNC='cd /srv/www/ext && {
   echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?><gupdate xmlns=\"http://www.google.com/update2/response\" protocol=\"2.0\">"

@@ -2,7 +2,11 @@
 # Saya の Chrome。/opt/saya/chrome-flags.conf のフラグで起動する（ランチャーの「Google Chrome」もこれを通す。setup.sh）。
 # プロファイルは /root/.config/google-chrome（Chrome の既定）。動いていれば、引数の URL はその Chrome のタブで開く。
 # 先に、拡張を配る HTTP を起こし、アプリが置いた拡張を登録する。
-pgrep -f '[h]ttp.server 8766' >/dev/null ||
-  setsid python3 -m http.server 8766 -d /srv/www -b 127.0.0.1 >/tmp/saya-http.log 2>&1 </dev/null &
-sh /opt/saya/ext-sync.sh >/tmp/saya-ext-sync.log 2>&1 || true
+sh /opt/saya/ext-sync.sh >/tmp/saya-ext-sync.log 2>&1 || true  # ポートもここで決まる（/etc/saya/port）
+PORT=$(cat /etc/saya/port)
+pgrep -f "[h]ttp.server $PORT" >/dev/null ||
+  setsid python3 -m http.server "$PORT" -d /srv/www -b 127.0.0.1 >/tmp/saya-http.log 2>&1 </dev/null &
+# 待ち受けを始めるまで待つ。間に合わないと Chrome は拡張を取り損ね、しばらく取り直しに来ない
+H=$(printf '0100007F:%04X' "$PORT"); i=0
+until grep -q "$H 00000000:0000 0A" /proc/net/tcp 2>/dev/null || [ $i -ge 50 ]; do sleep 0.2; i=$((i+1)); done
 exec /usr/bin/google-chrome-stable $(sed 's/#.*//' /opt/saya/chrome-flags.conf) "$@"
