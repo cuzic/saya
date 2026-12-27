@@ -36,8 +36,10 @@ const ops = {
     }
     return true;
   },
-  // saya-ext.sh で入れた拡張の一覧（名前とポップアップ・設定のページ）。
-  'ext.list': async () => (await fetch('http://127.0.0.1:8766/ext/index.json', { cache: 'no-store' })).json(),
+  // Saya が配る拡張の一覧（名前とポップアップ・設定のページ）。配るサーバーのポートは Saya ごとに違うので、
+  // このブリッジ自身を入れたポリシーの更新 URL（http://127.0.0.1:<port>/updates.xml）から求める
+  'ext.list': async () =>
+    (await fetch(new URL('ext/index.json', (await chrome.management.getSelf()).updateUrl), { cache: 'no-store' })).json(),
   // 拡張のページを新しいタブで開く。kiosk にはツールバーが無く、ポップアップを出せないため。
   // ポップアップは自分を開いたタブを「いま表示中のタブ」で探すので、元のタブの ID を ?tab= で渡す
   'ext.open': async ({ id, page }) => {
