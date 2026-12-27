@@ -6,6 +6,7 @@
 # Chrome 159 は --load-extension を受け付けないので、ブリッジと同じく、rootfs の HTTP が配る CRX を
 # ポリシーで強制導入する。/srv/www/ext/<ID>.crx と <ID>.ver を置き、updates.xml とポリシーを作り直す。
 # 鍵は dev/ext-keys/<manifest の name>.pem（無ければ作る）。鍵が同じなら ID も変わらない。
+# 拡張の名前を変えるときは、前の名前の .pem を新しい名前に写す（さもないと ID が変わり、保存した設定も引き継げない）。
 # 版は manifest の版に 4 桁目（詰めるたびに増える）を足したもの。版を上げなくても更新として入る。
 # Chrome は強制導入の拡張の更新をすぐには取りに来ないので、更新のときは Chrome を起動し直して入れ直させる
 # （forget-ext.py。chrome.storage は残る）。新しく入れる拡張は、ポリシーを書いた時点で数秒で入る。

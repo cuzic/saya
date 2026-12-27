@@ -97,7 +97,7 @@ Xperia 1 V（XQ-DQ44、SM8550・Adreno 740、Android 15）で確かめた。APK 
 
 ```sh
 cd ../saya-tawc
-../saya/android-build/saya-ext.sh add ~/src/caption-gear/dist/extension   # 入れる・入れ直す
+../saya/android-build/saya-ext.sh add ~/src/ruby-captions/dist/extension   # 入れる・入れ直す
 ../saya/android-build/saya-ext.sh ls                                      # ID と版
 ../saya/android-build/saya-ext.sh rm <ID>
 ```
@@ -106,7 +106,7 @@ cd ../saya-tawc
 - 鍵は拡張ごとに `dev/ext-keys/<name>.pem`（無ければ作る。git には入れない）。鍵が同じなら ID は変わらない。版は manifest の版に 4 桁目（詰めるたびに増える）を足すので、版を上げなくても更新として入る。
 - 新しい拡張は、ポリシーを書くと Chrome がディレクトリの変化に気づいて数秒で入れる。更新は、Chrome が強制導入の拡張を数時間おきにしか確かめず、起動しても確かめないので、Chrome を止めて導入記録を消し（`forget-ext.py`。`chrome.storage` は残す）、同じ引数で起動し直して入れ直させる。消さないと前の service worker が残って古い background が動き続けるので、プロファイルの `Service Worker` も消す（サイトの service worker は次に開いたとき登録し直される）。
 - kiosk の Chrome はセッションを書かず、起動し直すと新しいタブで戻る（`--restore-last-session` も `RestoreOnStartup` も効かない）。
-- kiosk にはツールバーが無いので、Saya のバーのタブ一覧の「拡張…」から、拡張のポップアップや設定のページをタブで開く（ブリッジの `ext.list` と `ext.open`。一覧は `saya-ext.sh` が書く `/srv/www/ext/index.json`）。ポップアップは開いたタブ自身を「いま表示中のタブ」と取り違えるので、元のタブの ID を `?tab=` で渡す。拡張は `new URLSearchParams(location.search).get('tab')` があればそのタブを使う（caption-gear はそうしている）。
+- kiosk にはツールバーが無いので、Saya のバーのタブ一覧の「拡張…」から、拡張のポップアップや設定のページをタブで開く（ブリッジの `ext.list` と `ext.open`。一覧は `saya-ext.sh` が書く `/srv/www/ext/index.json`）。ポップアップは開いたタブ自身を「いま表示中のタブ」と取り違えるので、元のタブの ID を `?tab=` で渡す。拡張は `new URLSearchParams(location.search).get('tab')` があればそのタブを使う（Ruby Captions はそうしている）。
 - rootfs の中の Chrome の DevTools（`--remote-debugging-port`）は、HTTP に応えない（未解決）。
 
 ## ほかの拡張から Saya に頼む
