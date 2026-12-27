@@ -37,9 +37,11 @@ const ops = {
     return true;
   },
   // Saya が配る拡張の一覧（名前とポップアップ・設定のページ）。配るサーバーのポートは Saya ごとに違うので、
-  // このブリッジ自身を入れたポリシーの更新 URL（http://127.0.0.1:<port>/updates.xml）から求める
-  'ext.list': async () =>
-    (await fetch(new URL('ext/index.json', (await chrome.management.getSelf()).updateUrl), { cache: 'no-store' })).json(),
+  // URL はポリシーが渡す（ext-sync.sh。chrome.storage.managed）。無ければ開発の rootfs-setup.sh の決め打ち
+  'ext.list': async () => {
+    const { index = 'http://127.0.0.1:8766/ext/index.json' } = await chrome.storage.managed.get('index');
+    return (await fetch(index, { cache: 'no-store' })).json();
+  },
   // 拡張のページを新しいタブで開く。kiosk にはツールバーが無く、ポップアップを出せないため。
   // ポップアップは自分を開いたタブを「いま表示中のタブ」で探すので、元のタブの ID を ?tab= で渡す
   'ext.open': async ({ id, page }) => {

@@ -1,0 +1,6 @@
+{
+  "type": "object",
+  "properties": {
+    "index": { "type": "string", "description": "URL of the list of extensions Saya serves (ext-sync.sh writes it into the policy)" }
+  }
+}

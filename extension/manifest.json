@@ -3,7 +3,8 @@
   "name": "Saya Bridge",
   "version": "0.1.0",
   "description": "Lets the Android shell app drive Chrome over Native Messaging.",
-  "permissions": ["nativeMessaging", "tabs", "scripting"],
+  "permissions": ["nativeMessaging", "tabs", "scripting", "storage"],
+  "storage": { "managed_schema": "managed.json" },
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [{ "matches": ["<all_urls>"], "js": ["content.js"], "all_frames": true, "run_at": "document_start" }]

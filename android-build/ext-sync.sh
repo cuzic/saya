@@ -34,7 +34,8 @@ cd $W
 { printf '['; ls *.meta >/dev/null 2>&1 && cat *.meta | paste -sd, | tr -d '\n'; echo ']'; } > index.json
 list=$(for v in *.ver; do [ -e "$v" ] && printf '"%s;http://127.0.0.1:%s/updates.xml",' "${v%.ver}" "$PORT"; done)
 # Chrome はポリシーのディレクトリを見張っていて、変わると読み直す（新しい拡張は数秒で入る）
-echo "{\"ExtensionInstallForcelist\":[${list%,}]}" > /etc/opt/chrome/policies/managed/saya.json
+# 3rdparty はブリッジ（oogk…）に一覧の URL を渡す（chrome.storage.managed）
+echo "{\"ExtensionInstallForcelist\":[${list%,}],\"3rdparty\":{\"extensions\":{\"oogkekedolpdokkkpfhihcdgokpkcjbg\":{\"index\":\"http://127.0.0.1:$PORT/ext/index.json\"}}}}" > /etc/opt/chrome/policies/managed/saya.json
 if [ -n "$changed" ] && [ -d "$PROF" ] && ! pgrep -x chrome >/dev/null; then
   python3 $S/forget-ext.py "$PROF" $changed
 fi
