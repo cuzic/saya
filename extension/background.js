@@ -128,13 +128,16 @@ chrome.runtime.onInstalled.addListener(async () => {
 
 // ほかの拡張からの問い合わせ（manifest に externally_connectable を書かないので、拡張からだけ届き、ウェブページからは届かない）。
 // {op, args} → {ok, result | error}。saya.hello で Saya の中かどうかと、使える命令を答える
-const APP_OPS = ['display.brightness', 'audio.volume']; // value（0〜1）を渡すと変え、省くと今の値。答えは今の値
+const APP_OPS = ['display.brightness', 'audio.volume', 'display.keepOn']; // value を渡すと変え、省くと今の値。答えは今の値
+const BOOL_OPS = ['display.keepOn']; // value は true か false（ほかは 0〜1 の数）
 chrome.runtime.onMessageExternal.addListener((m, sender, reply) => {
   (async () => {
     if (m?.op === 'saya.hello') return { saya: true, version: chrome.runtime.getManifest().version, caps: APP_OPS };
     if (!APP_OPS.includes(m?.op)) throw new Error(`unknown op: ${m?.op}`);
     const value = m.args?.value;
-    if (value !== undefined && !(typeof value === 'number' && value >= 0 && value <= 1)) throw new Error('value must be a number in 0..1');
+    if (BOOL_OPS.includes(m.op)) {
+      if (value !== undefined && typeof value !== 'boolean') throw new Error('value must be true or false');
+    } else if (value !== undefined && !(typeof value === 'number' && value >= 0 && value <= 1)) throw new Error('value must be a number in 0..1');
     return callApp(m.op, value === undefined ? {} : { value });
   })().then(result => reply({ ok: true, result }), e => reply({ ok: false, error: String(e?.message ?? e) }));
   return true;

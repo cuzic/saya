@@ -130,8 +130,9 @@ cd ../saya-tawc
 
 ブリッジの拡張（ID `oogkekedolpdokkkpfhihcdgokpkcjbg`。`dev/key.pem` で決まるので作り直さない）は、ほかの拡張からの `chrome.runtime.sendMessage(ID, {op, args})` を受ける（`onMessageExternal`。`externally_connectable` を書かないので、拡張からだけ届き、ウェブページからは届かない）。答えは `{ok, result | error}`。普通の Chrome ではブリッジがいないので、`sendMessage` が失敗する（そこで Saya の外と分かる）。
 
-- `saya.hello` → `{saya: true, version, caps: ['display.brightness', 'audio.volume']}`
+- `saya.hello` → `{saya: true, version, caps: ['display.brightness', 'audio.volume', 'display.keepOn']}`
 - `display.brightness` `{value?}`: 窓だけの明るさ（`WindowManager.LayoutParams.screenBrightness`、0〜1）。システムの設定は変えず、Saya を出ると元に戻る。`value` を省くと今の値（窓で決めていなければ、システムの設定の目安）。
+- `display.keepOn` `{value?}`: `true` の間は画面を消さない（窓の `FLAG_KEEP_SCREEN_ON`）。`false` で戻す。Saya を出ると元に戻る。答えは今の値（真偽値）。
 - `audio.volume` `{value?}`: メディアの音量（`STREAM_MUSIC`、0〜1）。Android の音量表示は出さない（拡張が自分で出す）。答えは段階に丸めた後の値。
 
 ブリッジは `{call, op, args}` でアプリに中継し、アプリが `{call, ok, result | error}` で答える（`SayaDevice.kt`）。`dev/probe-ext` は、入れると一通り問い合わせて、答えを rootfs の HTTP のログへ送る試し用の拡張。
