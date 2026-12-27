@@ -2,3 +2,4 @@ target/
 dev/key.pem
 dev/out/
 dev/ext-keys/
+/build/
