@@ -1,0 +1,24 @@
+<!doctype html><meta name=viewport content="width=device-width">
+<title>share</title>
+<!-- 実機確認用: localhost で開くと 127.0.0.1 の iframe が別 origin になる（?f は iframe の中） -->
+<style>body{font:18px sans-serif}button{font:inherit;margin:4px}iframe{width:95%;height:90px}pre{white-space:pre-wrap}</style>
+<button id=t>share text</button><button id=f>share file</button><button id=w>watch</button><button id=c>clear</button>
+<pre id=o></pre>
+<script>
+const L = window.L = [], log = s => { L.push(s); o.textContent = L.slice(-8).join('\n') };
+const err = e => log('err:' + e.name);
+t.onclick = () => navigator.share({ title: 'saya', text: 'hello', url: location.href }).then(() => log('text:ok'), err);
+f.onclick = () => navigator.share({ files: [new File(['hello\n'], 'hello.txt', { type: 'text/plain' })] }).then(() => log('file:ok'), err);
+let id;
+w.onclick = () => { id = navigator.geolocation.watchPosition(p => log('pos:acc=' + Math.round(p.coords.accuracy)), e => log('geo:err' + e.code)) };
+c.onclick = () => { navigator.geolocation.clearWatch(id); log('cleared') };
+if (!location.search.includes('f')) {
+  const other = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+  for (const allow of ['web-share', '']) {
+    const i = document.createElement('iframe');
+    if (allow) i.allow = allow;
+    i.src = `${location.protocol}//${other}:${location.port}${location.pathname}?f`;
+    document.body.append('allow="' + allow + '"', i);
+  }
+} else { w.remove(); c.remove(); f.remove() }
+</script>
