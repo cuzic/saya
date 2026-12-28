@@ -12,10 +12,15 @@ until grep -q "$H 00000000:0000 0A" /proc/net/tcp 2>/dev/null || [ $i -ge 50 ]; 
 # Chrome のファイル選択は D-Bus のポータルに聞く。アプリがこのバスでポータルを務める（無ければ選択画面が出ないだけ）
 if command -v dbus-daemon >/dev/null; then
   export DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/saya-bus
-  pgrep -f "[s]aya/dbus.conf" >/dev/null || { rm -f /tmp/saya-bus; dbus-daemon --config-file=/opt/saya/dbus.conf --fork --nopidfile; }
-  # Chrome は起動時にポータルの有無を見るので、アプリが名乗るまで待つ（3 秒まで）
-  i=0; command -v dbus-send >/dev/null || i=30
-  until dbus-send --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.NameHasOwner \
-      string:org.freedesktop.portal.Desktop 2>/dev/null | grep -q true || [ $i -ge 30 ]; do sleep 0.1; i=$((i+1)); done
+  # 電池（UPower）は system bus で聞かれる。アプリが同じバスで答える
+  export DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS
+  pgrep -f "[s]aya/dbus.conf" >/dev/null || { rm -f /tmp/saya-bus /tmp/saya-bus.ready; dbus-daemon --config-file=/opt/saya/dbus.conf --fork --nopidfile; }
+  # Chrome は起動時にポータルや鍵の保管庫（Secret Service）の有無を見るので、アプリが名乗り終えるまで待つ（30 秒まで）。
+  # 保管庫が無いまま起動すると、それまでの鍵で暗号化したパスワードやクッキーを読めなくなる
+  i=0; until [ -e /tmp/saya-bus.ready ] || [ $i -ge 300 ]; do sleep 0.1; i=$((i+1)); done
 fi
+# Chrome が外へ渡すもの（tel: などのリンク、フォルダ、落としたファイル）を Android で開く（xdg-utils のものより先に見つかる）
+for c in xdg-open xdg-email; do [ "$(readlink /usr/local/bin/$c)" = /opt/saya/xdg-open ] || ln -sf /opt/saya/xdg-open /usr/local/bin/$c; done
+# Android のダークテーマ（アプリが置く印）。Chrome は D-Bus の color-scheme を GTK 経由でしか使わず、GTK は外してあるので、起動時に決める
+[ -e /tmp/saya-dark ] && set -- --force-dark-mode "$@"
 exec /usr/bin/google-chrome-stable $(sed 's/#.*//' /opt/saya/chrome-flags.conf) "$@"

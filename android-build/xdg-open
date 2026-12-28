@@ -1,0 +1,12 @@
+#!/bin/sh
+# Saya の xdg-open（xdg-email も兼ねる。saya-chrome が /usr/local/bin に置く）。
+# Linux の側から「デスクトップで開いて」と渡されたもの（Chrome の tel: や mailto: のリンク、「フォルダを開く」、
+# 落としたファイル）を Android で開く。/tmp/saya-open に 1 件 1 ファイルで置くと、アプリ（tawc fork の SayaOpen）が拾う。
+[ $# -ge 1 ] || { echo "usage: ${0##*/} <ファイル|URL>" >&2; exit 1; }
+t=$1
+case $t in
+  [A-Za-z]*:*) ;;                       # URL（file: も含む。アプリが読み解く）
+  *) t=$(realpath -- "$t") || exit 2 ;;  # パス。Chrome はフォルダを「.」で渡す
+esac
+d=/tmp/saya-open; mkdir -p "$d" || exit 1
+f=$d/.$$; printf '%s' "$t" > "$f" && mv "$f" "$d/$$-$(date +%s%N)"
