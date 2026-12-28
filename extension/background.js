@@ -50,6 +50,8 @@ const ops = {
     url.searchParams.set('tab', tab);
     return (await chrome.tabs.create({ url: url.href })).id;
   },
+  // 窓を全部閉じて Chrome を終える（アプリが開き直す。フォルダのつなぎを変えたとき）
+  'browser.quit': async () => { for (const w of await chrome.windows.getAll()) await chrome.windows.remove(w.id); return true; },
   // ホーム画面のショートカット用に、今のタブの題名・URL と一番大きいアイコン（PNG を base64、無ければ null）
   'page.icon': async () => {
     const tab = await activeTab();
