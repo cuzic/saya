@@ -1,6 +1,14 @@
 // ページの中（MAIN world）で動く。Linux 版 Chrome に無い Web Share（navigator.share）を足し、
-// 共有を content.js 経由でアプリへ渡す（Android の共有シート）。files は扱わない
+// 共有を content.js 経由でアプリへ渡す（Android の共有シート）。files は base64 にして渡す
 if (!('share' in navigator)) {
+  // アプリが 1 回に受け取れるのは 16 MiB（SayaBridge の MAX_FRAME）。base64 で 4/3 倍になる
+  const MAX_FILES = 10 << 20;
+  // Android の Chrome と同じく、開いても害の少ない種類だけ
+  const okType = t => /^(image|audio|video|text)\//.test(t) || t === 'application/pdf';
+  const filesOk = files => {
+    const list = [...(files ?? [])];
+    return list.every(f => f instanceof File && okType(f.type)) && list.reduce((n, f) => n + f.size, 0) <= MAX_FILES;
+  };
   const pick = data => {
     const d = {};
     for (const k of ['title', 'text', 'url']) if (data?.[k] != null) d[k] = String(data[k]);
@@ -9,13 +17,18 @@ if (!('share' in navigator)) {
   };
   Object.defineProperties(Navigator.prototype, {
     canShare: { configurable: true, writable: true, value(data) {
-      try { return !data?.files?.length && Object.keys(pick(data)).length > 0; } catch { return false; }
+      try { return filesOk(data?.files) && (Object.keys(pick(data)).length > 0 || data.files?.length > 0); } catch { return false; }
     } },
     share: { configurable: true, writable: true, async value(data) {
       if (!navigator.userActivation.isActive) throw new DOMException('share needs a user gesture', 'NotAllowedError');
-      if (data?.files?.length) throw new DOMException('files are not supported', 'NotAllowedError');
+      if (!filesOk(data?.files)) throw new DOMException('these files cannot be shared', 'NotAllowedError');
       const d = pick(data); // url が壊れていれば TypeError
-      if (!Object.keys(d).length) throw new TypeError('nothing to share');
+      const files = [...(data?.files ?? [])];
+      if (!Object.keys(d).length && !files.length) throw new TypeError('nothing to share');
+      if (files.length) {
+        d.files = await Promise.all(files.map(async f =>
+          ({ name: f.name, type: f.type, data: new Uint8Array(await f.arrayBuffer()).toBase64() })));
+      }
       // 共有シートの結果（選んだか取り消したか）はアプリから返らないので、渡せた時点で解決する
       document.dispatchEvent(new CustomEvent('saya-share', { detail: JSON.stringify(d) }));
     } },
