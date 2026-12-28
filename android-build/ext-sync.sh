@@ -34,8 +34,9 @@ cd $W
 { printf '['; ls *.meta >/dev/null 2>&1 && cat *.meta | paste -sd, | tr -d '\n'; echo ']'; } > index.json
 list=$(for v in *.ver; do [ -e "$v" ] && printf '"%s;http://127.0.0.1:%s/updates.xml",' "${v%.ver}" "$PORT"; done)
 # Chrome はポリシーのディレクトリを見張っていて、変わると読み直す（新しい拡張は数秒で入る）
+# ExtensionSettings: ブリッジのタブ（tabs.create）が file:// を開けるように（他のアプリから共有されたファイル）
 # 3rdparty はブリッジ（oogk…）に一覧の URL を渡す（chrome.storage.managed）
-echo "{\"ExtensionInstallForcelist\":[${list%,}],\"3rdparty\":{\"extensions\":{\"oogkekedolpdokkkpfhihcdgokpkcjbg\":{\"index\":\"http://127.0.0.1:$PORT/ext/index.json\"}}}}" > /etc/opt/chrome/policies/managed/saya.json
+echo "{\"ExtensionInstallForcelist\":[${list%,}],\"ExtensionSettings\":{\"oogkekedolpdokkkpfhihcdgokpkcjbg\":{\"file_url_navigation_allowed\":true}},\"3rdparty\":{\"extensions\":{\"oogkekedolpdokkkpfhihcdgokpkcjbg\":{\"index\":\"http://127.0.0.1:$PORT/ext/index.json\"}}}}" > /etc/opt/chrome/policies/managed/saya.json
 # 起動したときに開くページ（持ち主の依頼で Netflix）。recommended なので、ほかのポリシーで上書きできる
 mkdir -p /etc/opt/chrome/policies/recommended
 echo '{"RestoreOnStartup":4,"RestoreOnStartupURLs":["https://www.netflix.com/"],"HomepageLocation":"https://www.netflix.com/"}' > /etc/opt/chrome/policies/recommended/saya.json
