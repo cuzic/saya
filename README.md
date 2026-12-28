@@ -36,6 +36,8 @@ Android アプリ、tawc の fork、最小 rootfs はまだ無い（設計書の
 - 出来事 `{event, ...}`: `tab.updated {tab}`, `tab.activated {tabId, tab}`, `tab.removed {tabId}`, `page.fullscreen {value, tabId}`
 - 命令: `tabs.list`, `tabs.create {url}`, `tabs.activate {id}`, `tabs.close {id}`, `page.open {url}`, `page.back`, `page.forward`, `page.reload`, `page.exitFullscreen`, `page.zoom {value?}`（表示倍率。サイトごとに Chrome が覚える）, `browser.quit`（窓を全部閉じて Chrome を終える）, `page.icon`（今のタブの題名・URL と、一番大きいアイコンを PNG の base64 で。ホーム画面のショートカット用）
 
+- 拡張からアプリへの問い合わせ `{call, op, args}` → `{call, ok, result | error}`。`share.send {title?, text?, url?}` はページの `navigator.share` から（Linux 版 Chrome に無いので `share.js` が足す。ユーザーの操作の直後だけ。files は未対応）。アプリが Android の共有シートを出す。共有シートの結果は返らないので、`share()` は渡した時点で解決する
+
 Native Messaging のホスト名は `dev.saya.bridge`。ソケットのパスは、アプリが Chrome を起動するときに環境変数 `BRIDGE_SOCK` で渡す（Chrome がホストに引き継ぐ）。
 
 ## 試験

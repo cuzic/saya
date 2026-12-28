@@ -156,10 +156,13 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => emit('tab.activated', {
 chrome.tabs.onRemoved.addListener(tabId => emit('tab.removed', { tabId }));
 // kiosk では窓の状態が変わらないので、ページの全画面はコンテンツスクリプトから知る
 chrome.runtime.onMessage.addListener((m, s) => { if ('fs' in m) emit('page.fullscreen', { value: m.fs, tabId: s.tab?.id }); });
+// ページの navigator.share（share.js → content.js）。アプリが Android の共有シートを出す
+chrome.runtime.onMessage.addListener(m => { if (m.share) callApp('share.send', m.share).catch(e => console.warn('share', e)); });
 // 強制導入は Chrome 起動の約 1.5 秒後なので、それより前に開いたページにはコンテンツスクリプトが無い
 chrome.runtime.onInstalled.addListener(async () => {
   for (const t of await chrome.tabs.query({})) {
     chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, files: ['content.js'] }).catch(() => {});
+    chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, files: ['share.js'], world: 'MAIN' }).catch(() => {});
   }
 });
 
