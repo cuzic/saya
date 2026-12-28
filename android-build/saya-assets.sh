@@ -13,7 +13,7 @@ BH=$SAYA/bridge-host/target/aarch64-unknown-linux-musl/release/bridge-host
 rm -rf "$OUT"; mkdir -p "$OUT/ext"
 cp "$SAYA/android-build/setup.sh" "$SAYA/android-build/ext-sync.sh" "$SAYA/android-build/slim-rootfs.sh" \
    "$SAYA/android-build/saya-chrome" "$SAYA/android-build/forget-ext.py" \
-   "$SAYA/android-build/google-linux-signing-key.asc" "$SAYA/config/chrome-flags.conf" "$BH" "$OUT/"
+   "$SAYA/android-build/google-linux-signing-key.asc" "$SAYA/config/chrome-flags.conf" "$SAYA/config/dbus.conf" "$BH" "$OUT/"
 
 ext_id() { openssl pkey -in "$1" -pubout -outform DER 2>/dev/null | sha256sum | cut -c1-32 | tr 0-9a-f a-p; }
 # $1 拡張のディレクトリ, $2 鍵, $3 optional なら 1

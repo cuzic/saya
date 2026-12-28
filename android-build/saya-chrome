@@ -9,4 +9,13 @@ pgrep -f "[h]ttp.server $PORT" >/dev/null ||
 # 待ち受けを始めるまで待つ。間に合わないと Chrome は拡張を取り損ね、しばらく取り直しに来ない
 H=$(printf '0100007F:%04X' "$PORT"); i=0
 until grep -q "$H 00000000:0000 0A" /proc/net/tcp 2>/dev/null || [ $i -ge 50 ]; do sleep 0.2; i=$((i+1)); done
+# Chrome のファイル選択は D-Bus のポータルに聞く。アプリがこのバスでポータルを務める（無ければ選択画面が出ないだけ）
+if command -v dbus-daemon >/dev/null; then
+  export DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/saya-bus
+  pgrep -f "[s]aya/dbus.conf" >/dev/null || { rm -f /tmp/saya-bus; dbus-daemon --config-file=/opt/saya/dbus.conf --fork --nopidfile; }
+  # Chrome は起動時にポータルの有無を見るので、アプリが名乗るまで待つ（3 秒まで）
+  i=0; command -v dbus-send >/dev/null || i=30
+  until dbus-send --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.NameHasOwner \
+      string:org.freedesktop.portal.Desktop 2>/dev/null | grep -q true || [ $i -ge 30 ]; do sleep 0.1; i=$((i+1)); done
+fi
 exec /usr/bin/google-chrome-stable $(sed 's/#.*//' /opt/saya/chrome-flags.conf) "$@"

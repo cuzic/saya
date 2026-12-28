@@ -12,8 +12,8 @@ install -m 644 $S/google-linux-signing-key.asc /etc/apt/trusted.gpg.d/google-chr
 [ -f /etc/apt/sources.list.d/google-chrome.list ] ||
   echo "deb [arch=$arch] https://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list
 apt-get update
-# fonts-noto-cjk: 日本語などの文字。python3: 拡張を配る HTTP（saya-chrome が起動する）と forget-ext.py
-apt-get install -y --no-install-recommends google-chrome-stable fonts-noto-cjk python3
+# fonts-noto-cjk: 日本語などの文字。python3: 拡張を配る HTTP（saya-chrome が起動する）と forget-ext.py。dbus-daemon: ファイル選択のポータル（saya-chrome）
+apt-get install -y --no-install-recommends google-chrome-stable fonts-noto-cjk python3 dbus-daemon
 sh $S/slim-rootfs.sh
 
 mkdir -p /etc/opt/chrome/native-messaging-hosts /usr/local/share/applications
