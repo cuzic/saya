@@ -14,10 +14,22 @@ document.addEventListener('saya-share', e => {
 
 // geo.js（MAIN world）からの位置の問い合わせ。許可は Chrome 本来の geolocation で確かめる（プロンプト・サイトの設定・iframe の permission policy。
 // こちらは isolated world なので geo.js の上書きを通らない）。許されたら位置はアプリ（Android）から
-document.addEventListener('saya-geo', async e => {
+const geoReply = (id, r) => document.dispatchEvent(new CustomEvent(id, { detail: JSON.stringify(r) }));
+const geoAllowed = () => new Promise(res => navigator.geolocation.getCurrentPosition(() => res(true), err => res(err.code !== 1), { maximumAge: Infinity, timeout: 10000 }));
+const geoAsk = async (id, m) => {
+  if (!await geoAllowed()) return geoReply(id, { ok: false, denied: true, error: 'permission denied' });
+  chrome.runtime.sendMessage(m, r => {
+    if (!(r?.ok && m.geoWatch)) geoReply(id, r ?? { ok: false, error: 'no answer' }); // 購読の成功は位置が届くことで分かる
+  });
+};
+document.addEventListener('saya-geo', e => {
   const { id, exact, maxAge } = JSON.parse(e.detail);
-  const reply = r => document.dispatchEvent(new CustomEvent(id, { detail: JSON.stringify(r) }));
-  const allowed = await new Promise(res => navigator.geolocation.getCurrentPosition(() => res(true), err => res(err.code !== 1), { maximumAge: Infinity, timeout: 10000 }));
-  if (!allowed) return reply({ ok: false, denied: true, error: 'permission denied' });
-  chrome.runtime.sendMessage({ geo: { exact, maxAge } }, r => reply(r ?? { ok: false, error: 'no answer' }));
+  geoAsk(id, { geo: { exact, maxAge } });
 });
+// watchPosition: 許されたら background.js が購読し、Android の位置の更新を geoPos で流してくる
+document.addEventListener('saya-geo-watch', e => {
+  const { id, exact } = JSON.parse(e.detail);
+  geoAsk(id, { geoWatch: { id, exact } });
+});
+document.addEventListener('saya-geo-clear', e => chrome.runtime.sendMessage({ geoClear: e.detail }));
+chrome.runtime.onMessage.addListener(m => { if (m.geoPos) geoReply(m.geoPos.id, { ok: true, result: m.geoPos.result }); });

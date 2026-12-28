@@ -134,6 +134,20 @@ const callApp = (op, args) => new Promise((resolve, reject) => {
   port.postMessage({ call, op, args });
 });
 
+// watchPosition の購読者。documentId で送るので、ページが移ればそこへは届かず、送れなかった所は外す
+const watchers = new Map(); // `${documentId} ${id}` → {tabId, documentId, id, exact}
+const rewatch = () => watchers.size
+  ? callApp('geo.watch', { exact: [...watchers.values()].some(w => w.exact) })
+  : callApp('geo.unwatch').catch(() => {});
+const unwatch = key => { if (watchers.delete(key) && !watchers.size) rewatch(); };
+ops['geo.position'] = async result => {
+  if (!watchers.size) rewatch(); // 答えが待ちきれずに外した購読（許可のダイアログが長いときなど）を止める
+  for (const [key, { tabId, documentId, id }] of watchers) {
+    chrome.tabs.sendMessage(tabId, { geoPos: { id, result } }, { documentId }).catch(() => unwatch(key));
+  }
+  return true;
+};
+
 function connect() {
   port = chrome.runtime.connectNative(HOST);
   port.onMessage.addListener(async m => {
@@ -146,6 +160,7 @@ function connect() {
       port.postMessage({ id: m.id, ok: false, error: String(e?.message ?? e) });
     }
   });
+  if (watchers.size) rewatch().catch(e => console.warn('geo.watch', e)); // アプリ側の購読はつながりと共に消える
   // アプリが落ちたり再起動したりしても、つなぎ直す
   port.onDisconnect.addListener(() => { port = undefined; setTimeout(connect, 1000); });
 }
@@ -164,6 +179,19 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   callApp('geo.get', m.geo).then(result => reply({ ok: true, result }), e => reply({ ok: false, denied: e.message === 'denied', error: e.message }));
   return true;
 });
+// watchPosition（geo.js → content.js が許可を確かめてから）。アプリが Android の位置の更新を geo.position で流す
+chrome.runtime.onMessage.addListener((m, s, reply) => {
+  if (m.geoClear) return void unwatch(`${s.documentId} ${m.geoClear}`);
+  if (!m.geoWatch || s.tab?.id === undefined) return;
+  const key = `${s.documentId} ${m.geoWatch.id}`;
+  watchers.set(key, { tabId: s.tab.id, documentId: s.documentId, id: m.geoWatch.id, exact: m.geoWatch.exact });
+  rewatch().then(() => reply({ ok: true }), e => {
+    unwatch(key);
+    reply({ ok: false, denied: e.message === 'denied', error: e.message });
+  });
+  return true;
+});
+chrome.tabs.onRemoved.addListener(tabId => { for (const [k, w] of watchers) if (w.tabId === tabId) unwatch(k); });
 // 強制導入は Chrome 起動の約 1.5 秒後なので、それより前に開いたページにはコンテンツスクリプトが無い
 chrome.runtime.onInstalled.addListener(async () => {
   for (const t of await chrome.tabs.query({})) {
