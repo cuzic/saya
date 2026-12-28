@@ -158,11 +158,17 @@ chrome.tabs.onRemoved.addListener(tabId => emit('tab.removed', { tabId }));
 chrome.runtime.onMessage.addListener((m, s) => { if ('fs' in m) emit('page.fullscreen', { value: m.fs, tabId: s.tab?.id }); });
 // ページの navigator.share（share.js → content.js）。アプリが Android の共有シートを出す
 chrome.runtime.onMessage.addListener(m => { if (m.share) callApp('share.send', m.share).catch(e => console.warn('share', e)); });
+// ページの navigator.geolocation（geo.js → content.js が Chrome の許可を確かめてから）。アプリが Android の位置で答える
+chrome.runtime.onMessage.addListener((m, s, reply) => {
+  if (!m.geo) return;
+  callApp('geo.get', m.geo).then(result => reply({ ok: true, result }), e => reply({ ok: false, denied: e.message === 'denied', error: e.message }));
+  return true;
+});
 // 強制導入は Chrome 起動の約 1.5 秒後なので、それより前に開いたページにはコンテンツスクリプトが無い
 chrome.runtime.onInstalled.addListener(async () => {
   for (const t of await chrome.tabs.query({})) {
     chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, files: ['content.js'] }).catch(() => {});
-    chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, files: ['share.js'], world: 'MAIN' }).catch(() => {});
+    chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, files: ['share.js', 'geo.js'], world: 'MAIN' }).catch(() => {});
   }
 });
 
