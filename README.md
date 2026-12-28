@@ -34,7 +34,7 @@ Android アプリ、tawc の fork、最小 rootfs はまだ無い（設計書の
 
 - 命令 `{id, op, args}` → 応答 `{id, ok: true, result}` または `{id, ok: false, error}`
 - 出来事 `{event, ...}`: `tab.updated {tab}`, `tab.activated {tabId, tab}`, `tab.removed {tabId}`, `page.fullscreen {value, tabId}`
-- 命令: `tabs.list`, `tabs.create {url}`, `tabs.activate {id}`, `tabs.close {id}`, `page.open {url}`, `page.back`, `page.forward`, `page.reload`, `page.exitFullscreen`, `page.zoom {value?}`（表示倍率。サイトごとに Chrome が覚える）
+- 命令: `tabs.list`, `tabs.create {url}`, `tabs.activate {id}`, `tabs.close {id}`, `page.open {url}`, `page.back`, `page.forward`, `page.reload`, `page.exitFullscreen`, `page.zoom {value?}`（表示倍率。サイトごとに Chrome が覚える）, `page.icon`（今のタブの題名・URL と、一番大きいアイコンを PNG の base64 で。ホーム画面のショートカット用）
 
 Native Messaging のホスト名は `dev.saya.bridge`。ソケットのパスは、アプリが Chrome を起動するときに環境変数 `BRIDGE_SOCK` で渡す（Chrome がホストに引き継ぐ）。
 

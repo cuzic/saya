@@ -50,6 +50,32 @@ const ops = {
     url.searchParams.set('tab', tab);
     return (await chrome.tabs.create({ url: url.href })).id;
   },
+  // ホーム画面のショートカット用に、今のタブの題名・URL と一番大きいアイコン（PNG を base64、無ければ null）
+  'page.icon': async () => {
+    const tab = await activeTab();
+    let found = [];
+    try {
+      const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageIcons });
+      found = result.icons;
+      if (result.manifest) {
+        const m = await (await fetch(result.manifest)).json();
+        for (const i of m.icons ?? []) found.push({ href: new URL(i.src, result.manifest).href, size: parseInt(i.sizes) || 0 });
+      }
+    } catch {} // chrome:// などスクリプトを入れられないページ。Chrome の覚えているアイコンだけにする
+    if (tab.favIconUrl) found.push({ href: tab.favIconUrl, size: 1 });
+    found.sort((a, b) => b.size - a.size);
+    for (const { href } of found) {
+      try {
+        const img = await createImageBitmap(await (await fetch(href)).blob()); // SVG は読めないので次へ
+        const n = Math.min(256, Math.max(img.width, img.height));
+        const c = new OffscreenCanvas(n, n);
+        c.getContext('2d').drawImage(img, 0, 0, n, n);
+        const bytes = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer());
+        return { title: tab.title, url: tab.url, icon: btoa(Array.from(bytes, b => String.fromCharCode(b)).join('')) };
+      } catch {}
+    }
+    return { title: tab.title, url: tab.url, icon: null };
+  },
   // Android の自動入力で得たログイン情報を、今のページの入力欄に入れる（SayaLogin）。
   // ダイアログを開いた後に別のサイトへ移っていたら入れない
   'page.fillLogin': async ({ host, username, password }) => {
@@ -63,6 +89,15 @@ const ops = {
 };
 
 // ページの中で動く。見えている入力欄に、React などのフォームも気付くように値を入れる
+// ページの中で動く：アイコンの候補（大きさは sizes から。apple-touch-icon は 180 とみなす）と manifest の URL
+function pageIcons() {
+  const icons = [...document.querySelectorAll('link[rel~="icon"], link[rel^="apple-touch-icon"]')].map(l => ({
+    href: l.href,
+    size: parseInt(l.sizes?.value) || (l.rel.startsWith('apple') ? 180 : 16),
+  }));
+  return { icons, manifest: document.querySelector('link[rel="manifest"]')?.href ?? null };
+}
+
 function fillLogin(username, password) {
   const shown = el => el.offsetParent !== null && !el.disabled && !el.readOnly;
   const inputs = [...document.querySelectorAll('input')].filter(shown);
