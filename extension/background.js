@@ -172,7 +172,17 @@ chrome.tabs.onRemoved.addListener(tabId => emit('tab.removed', { tabId }));
 // kiosk では窓の状態が変わらないので、ページの全画面はコンテンツスクリプトから知る
 chrome.runtime.onMessage.addListener((m, s) => { if ('fs' in m) emit('page.fullscreen', { value: m.fs, tabId: s.tab?.id }); });
 // ページの navigator.share（share.js → content.js）。アプリが Android の共有シートを出す
-chrome.runtime.onMessage.addListener(m => { if (m.share) callApp('share.send', m.share).catch(e => console.warn('share', e)); });
+// async にしない: Promise を返すと、ほかの問い合わせ（geo）の答えとして先に返ってしまう
+chrome.runtime.onMessage.addListener((m, s) => { if (m.share) share(m, s); });
+const share = async (m, s) => {
+  // 既定の許可は 'self'。別 origin の祖先がいれば、親が iframe の allow で答える。
+  // shortcut: asks only the direct parent, not every ancestor; walk up with webNavigation.getFrame if nested ads abuse it
+  const crossOrigin = m.ancestors?.some(o => o !== s.origin);
+  if (crossOrigin && !await chrome.tabs.sendMessage(s.tab.id, { shareFrame: { id: s.frameId, origin: s.origin } }).catch(() => false)) {
+    return console.warn('share: not allowed in this frame', s.origin);
+  }
+  callApp('share.send', m.share).catch(e => console.warn('share', e));
+};
 // ページの navigator.geolocation（geo.js → content.js が Chrome の許可を確かめてから）。アプリが Android の位置で答える
 chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (!m.geo) return;

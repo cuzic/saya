@@ -9,7 +9,15 @@ addEventListener('resize', () => {
 
 // share.js（MAIN world）からの共有。ユーザーの操作の直後に限る（ページが自分で事件を投げても通らない）
 document.addEventListener('saya-share', e => {
-  if (navigator.userActivation.isActive) chrome.runtime.sendMessage({ share: JSON.parse(e.detail) });
+  if (navigator.userActivation.isActive) chrome.runtime.sendMessage({ share: JSON.parse(e.detail), ancestors: [...location.ancestorOrigins] });
+});
+// 別 origin の iframe からの共有は、その iframe の allow 属性に web-share があるときだけ（Chrome の permission policy と同じ。
+// Linux 版 Chrome は web-share を知らないので、親のフレームが自分の iframe を見て答える）
+chrome.runtime.onMessage.addListener((m, s, reply) => {
+  if (!m.shareFrame) return;
+  const f = [...document.querySelectorAll('iframe')].find(f => chrome.runtime.getFrameId(f) === m.shareFrame.id);
+  const d = f?.allow.split(';').map(x => x.trim().split(/\s+/)).find(([name]) => name === 'web-share');
+  if (f) reply(!!d && (d.length === 1 || d.includes("'src'") || d.includes('*') || d.includes(m.shareFrame.origin)));
 });
 
 // geo.js（MAIN world）からの位置の問い合わせ。許可は Chrome 本来の geolocation で確かめる（プロンプト・サイトの設定・iframe の permission policy。
