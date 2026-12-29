@@ -59,3 +59,26 @@ document.addEventListener('saya-geo-watch', e => {
 });
 document.addEventListener('saya-geo-clear', e => chrome.runtime.sendMessage({ geoClear: e.detail }));
 chrome.runtime.onMessage.addListener(m => { if (m.geoPos) geoReply(m.geoPos.id, { ok: true, result: m.geoPos.result }); });
+
+// nfc.js（MAIN world）からの Web NFC。読み取りの開始と書き込みは、サイトごとに初回だけたずねる（ユーザーの操作の直後に限る。Chrome と同じ）。
+// 答えは許したことを chrome.storage.local に覚える
+const nfcReply = (id, r) => document.dispatchEvent(new CustomEvent(id, { detail: JSON.stringify(r) }));
+const nfcAllowed = async () => {
+  const key = `nfc ${location.origin}`;
+  if ((await chrome.storage.local.get(key))[key]) return true;
+  if (!navigator.userActivation.isActive) return false;
+  const ok = confirm(`${location.host} が NFC のタグを読み書きしようとしています。許可しますか？`);
+  if (ok) await chrome.storage.local.set({ [key]: true });
+  return ok;
+};
+let nfcScanning = false;
+document.addEventListener('saya-nfc', async e => {
+  const { id, op, ...args } = JSON.parse(e.detail);
+  if ((op === 'push' || op === 'scan' && args.on) && !await nfcAllowed()) {
+    return nfcReply(id, { ok: false, name: 'NotAllowedError', error: 'NFC permission request denied.' });
+  }
+  if (op === 'scan') nfcScanning = args.on;
+  chrome.runtime.sendMessage({ nfc: { op, ...args } }, r => nfcReply(id, r ?? { ok: false, error: chrome.runtime.lastError?.message ?? 'no answer' }));
+});
+addEventListener('pagehide', () => { if (nfcScanning) chrome.runtime.sendMessage({ nfc: { op: 'scan', on: false } }); });
+chrome.runtime.onMessage.addListener(m => { if (m.nfcReading) document.dispatchEvent(new CustomEvent('saya-nfc-reading', { detail: JSON.stringify(m.nfcReading) })); });

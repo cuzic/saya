@@ -139,6 +139,9 @@ const watchers = new Map(); // `${documentId} ${id}` → {tabId, documentId, id,
 const rewatch = () => watchers.size
   ? callApp('geo.watch', { exact: [...watchers.values()].some(w => w.exact) })
   : callApp('geo.unwatch').catch(() => {});
+// Web NFC の読み取り中の文書（下の nfc の処理）
+const nfcScanners = new Map(); // documentId → {tabId, documentId}
+const rescan = () => callApp('nfc.scan', { on: nfcScanners.size > 0 });
 const unwatch = key => { if (watchers.delete(key) && !watchers.size) rewatch(); };
 ops['geo.position'] = async result => {
   if (!watchers.size) rewatch(); // 答えが待ちきれずに外した購読（許可のダイアログが長いときなど）を止める
@@ -161,6 +164,7 @@ function connect() {
     }
   });
   if (watchers.size) rewatch().catch(e => console.warn('geo.watch', e)); // アプリ側の購読はつながりと共に消える
+  if (nfcScanners.size) rescan().catch(e => console.warn('nfc.scan', e)); // reader mode も同じ
   // アプリが落ちたり再起動したりしても、つなぎ直す
   port.onDisconnect.addListener(() => { port = undefined; setTimeout(connect, 1000); });
 }
@@ -196,12 +200,38 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   });
   return true;
 });
-chrome.tabs.onRemoved.addListener(tabId => { for (const [k, w] of watchers) if (w.tabId === tabId) unwatch(k); });
+chrome.tabs.onRemoved.addListener(tabId => {
+  for (const [k, w] of watchers) if (w.tabId === tabId) unwatch(k);
+  for (const [k, w] of nfcScanners) if (w.tabId === tabId) { nfcScanners.delete(k); rescan().catch(() => {}); }
+});
+// Web NFC（nfc.js → content.js が許可を確かめてから）。読み取り中の文書があれば、アプリが Android の NFC を reader mode にする。
+// 読んだタグはアプリが nfc.reading で送り、表示中のタブの文書にだけ渡す（Chrome も見えているページだけ）
+const NFC_ERRORS = { unsupported: 'NotSupportedError', off: 'NotReadableError', aborted: 'AbortError', exists: 'NotAllowedError' };
+ops['nfc.reading'] = async reading => {
+  const tab = await activeTab().catch(() => null);
+  for (const [key, w] of nfcScanners) {
+    if (w.tabId !== tab?.id) continue;
+    chrome.tabs.sendMessage(w.tabId, { nfcReading: reading }, { documentId: w.documentId })
+      .catch(() => { nfcScanners.delete(key); rescan().catch(() => {}); });
+  }
+  return true;
+};
+chrome.runtime.onMessage.addListener((m, s, reply) => {
+  if (!m.nfc || s.tab?.id === undefined) return;
+  const { op, ...args } = m.nfc;
+  if (op === 'scan') args.on ? nfcScanners.set(s.documentId, { tabId: s.tab.id, documentId: s.documentId }) : nfcScanners.delete(s.documentId);
+  const call = op === 'scan' ? rescan() : callApp(`nfc.${op}`, args, op === 'push' ? 60 * 60_000 : 5000);
+  call.then(result => reply({ ok: true, result }), e => {
+    if (op === 'scan' && args.on) { nfcScanners.delete(s.documentId); rescan().catch(() => {}); }
+    reply({ ok: false, name: NFC_ERRORS[e.message] ?? 'NetworkError', error: e.message });
+  });
+  return true;
+});
 // 強制導入は Chrome 起動の約 1.5 秒後なので、それより前に開いたページにはコンテンツスクリプトが無い
 chrome.runtime.onInstalled.addListener(async () => {
   for (const t of await chrome.tabs.query({})) {
     chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, files: ['content.js'] }).catch(() => {});
-    chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, files: ['share.js', 'geo.js'], world: 'MAIN' }).catch(() => {});
+    chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, files: ['share.js', 'geo.js', 'nfc.js'], world: 'MAIN' }).catch(() => {});
   }
 });
 
