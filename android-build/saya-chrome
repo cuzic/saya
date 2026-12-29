@@ -21,6 +21,25 @@ if command -v dbus-daemon >/dev/null; then
 fi
 # Chrome が外へ渡すもの（tel: などのリンク、フォルダ、落としたファイル）を Android で開く（xdg-utils のものより先に見つかる）
 for c in xdg-open xdg-email; do [ "$(readlink /usr/local/bin/$c)" = /opt/saya/xdg-open ] || ln -sf /opt/saya/xdg-open /usr/local/bin/$c; done
+# 印刷（--kiosk-printing）は PDF を黙って savefile.default_directory に書く。アプリがそれを Android の印刷に渡す。
+# 利用者がダウンロード先を変えるとこの設定も移るので、起動のたびに戻す（動いている Chrome は設定を書き戻すので触らない）
+mkdir -p /tmp/saya-print
+pgrep -x chrome >/dev/null || python3 - /root/.config/google-chrome/Default/Preferences <<'PY' || true
+import json, os, sys
+p = sys.argv[1]
+try:
+    d = json.load(open(p))
+except FileNotFoundError:
+    d = {}
+except ValueError:
+    sys.exit()  # 壊れているなら Chrome に任せる。上書きすると設定がすべて消える
+if d.get("savefile", {}).get("default_directory") != "/tmp/saya-print":
+    d.setdefault("savefile", {})["default_directory"] = "/tmp/saya-print"
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p + ".saya", "w") as f:
+        json.dump(d, f)
+    os.replace(p + ".saya", p)
+PY
 # Android のダークテーマ（アプリが置く印）。Chrome は D-Bus の color-scheme を GTK 経由でしか使わず、GTK は外してあるので、起動時に決める
 [ -e /tmp/saya-dark ] && set -- --force-dark-mode "$@"
 exec /usr/bin/google-chrome-stable $(sed 's/#.*//' /opt/saya/chrome-flags.conf) "$@"
