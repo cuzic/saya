@@ -123,10 +123,10 @@ const emit = (event, data) => port?.postMessage({ event, ...data });
 // 拡張からアプリへの問い合わせ。{call, op, args} を送り、アプリが {call, ok, result | error} で答える
 const calls = new Map();
 let nextCall = 0;
-const callApp = (op, args) => new Promise((resolve, reject) => {
+const callApp = (op, args, wait = 5000) => new Promise((resolve, reject) => {
   if (!port) return reject(new Error('Saya app not connected'));
   const call = ++nextCall;
-  const timer = setTimeout(() => { calls.delete(call); reject(new Error(`${op}: no answer`)); }, 5000);
+  const timer = setTimeout(() => { calls.delete(call); reject(new Error(`${op}: no answer`)); }, wait);
   calls.set(call, m => {
     calls.delete(call); clearTimeout(timer);
     m.ok ? resolve(m.result) : reject(new Error(m.error));
@@ -172,8 +172,12 @@ chrome.tabs.onRemoved.addListener(tabId => emit('tab.removed', { tabId }));
 // kiosk では窓の状態が変わらないので、ページの全画面はコンテンツスクリプトから知る
 chrome.runtime.onMessage.addListener((m, s) => { if ('fs' in m) emit('page.fullscreen', { value: m.fs, tabId: s.tab?.id }); });
 // ページの navigator.share（share.js → content.js）。アプリが Android の共有シートを出す
-// async にしない: Promise を返すと、ほかの問い合わせ（geo）の答えとして先に返ってしまう
-chrome.runtime.onMessage.addListener(m => { if (m.share) callApp('share.send', m.share).catch(e => console.warn('share', e)); });
+// 答えはアプリが共有シートを閉じてから（選ばれたら true）。async にしない: Promise を返すと、ほかの問い合わせ（geo）の答えとして先に返ってしまう
+chrome.runtime.onMessage.addListener((m, s, reply) => {
+  if (!m.share) return;
+  callApp('share.send', m.share, 10 * 60_000).then(chosen => reply({ ok: true, chosen }), e => reply({ ok: false, error: String(e?.message ?? e) }));
+  return true;
+});
 // ページの navigator.geolocation（geo.js → content.js が Chrome の許可を確かめてから）。アプリが Android の位置で答える
 chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (!m.geo) return;

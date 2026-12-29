@@ -21,22 +21,32 @@ if (!('share' in navigator)) {
     if (d.url) d.url = new URL(d.url, location.href).href;
     return d;
   };
+  let busy = false, next = 0;
   Object.defineProperties(Navigator.prototype, {
     canShare: { configurable: true, writable: true, value(data) {
       try { return filesOk(data?.files) && (Object.keys(pick(data)).length > 0 || data.files?.length > 0); } catch { return false; }
     } },
     share: { configurable: true, writable: true, async value(data) {
+      if (busy) throw new DOMException('a share is already in progress', 'InvalidStateError');
       if (!navigator.userActivation.isActive) throw new DOMException('share needs a user gesture', 'NotAllowedError');
       if (!filesOk(data?.files)) throw new DOMException('these files cannot be shared', 'NotAllowedError');
       const d = pick(data); // url が壊れていれば TypeError
       const files = [...(data?.files ?? [])];
       if (!Object.keys(d).length && !files.length) throw new TypeError('nothing to share');
-      if (files.length) {
-        d.files = await Promise.all(files.map(async f =>
-          ({ name: f.name, type: typeOf(f), data: new Uint8Array(await f.arrayBuffer()).toBase64() })));
-      }
-      // 共有シートの結果（選んだか取り消したか）はアプリから返らないので、渡せた時点で解決する
-      document.dispatchEvent(new CustomEvent('saya-share', { detail: JSON.stringify(d) }));
+      busy = true;
+      try {
+        if (files.length) {
+          d.files = await Promise.all(files.map(async f =>
+            ({ name: f.name, type: typeOf(f), data: new Uint8Array(await f.arrayBuffer()).toBase64() })));
+        }
+        // content.js が答える: アプリで選ばれたら解決、閉じたら AbortError、許されなければ NotAllowedError
+        const r = await new Promise(res => {
+          const id = `saya-share-${++next}`;
+          document.addEventListener(id, e => res(JSON.parse(e.detail)), { once: true });
+          document.dispatchEvent(new CustomEvent('saya-share', { detail: JSON.stringify({ id, data: d }) }));
+        });
+        if (!r.ok) throw new DOMException(r.error, r.name);
+      } finally { busy = false; }
     } },
   });
 }

@@ -9,7 +9,11 @@ addEventListener('resize', () => {
 
 // share.js（MAIN world）からの共有。ユーザーの操作の直後に限る（ページが自分で事件を投げても通らない）
 document.addEventListener('saya-share', async e => {
-  if (navigator.userActivation.isActive && await shareAllowed()) chrome.runtime.sendMessage({ share: JSON.parse(e.detail) });
+  const { id, data } = JSON.parse(e.detail);
+  const reply = r => document.dispatchEvent(new CustomEvent(id, { detail: JSON.stringify(r) }));
+  if (!navigator.userActivation.isActive || !await shareAllowed()) return reply({ ok: false, name: 'NotAllowedError', error: 'share is not allowed here' });
+  chrome.runtime.sendMessage({ share: data }, r => reply(r?.ok && r.chosen ? { ok: true }
+    : { ok: false, name: 'AbortError', error: r?.ok ? 'share canceled' : r?.error ?? chrome.runtime.lastError?.message ?? 'no answer' }));
 });
 // 別 origin の祖先がいれば、親の iframe の allow 属性に web-share があるときだけ（Chrome の permission policy と同じ。
 // Linux 版 Chrome は web-share を知らないので、親のフレームの content.js に postMessage で聞く。
