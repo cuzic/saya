@@ -5,9 +5,15 @@ if (!('share' in navigator)) {
   const MAX_FILES = 10 << 20;
   // Android の Chrome と同じく、開いても害の少ない種類だけ
   const okType = t => /^(image|audio|video|text)\//.test(t) || t === 'application/pdf';
+  // type の無い File（new File([blob], 'a.txt') など）は、Android の Chrome と同じく拡張子で見る
+  const EXT = { txt: 'text/plain', csv: 'text/csv', htm: 'text/html', html: 'text/html', css: 'text/css', pdf: 'application/pdf',
+    png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml',
+    mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac',
+    mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mpeg: 'video/mpeg' };
+  const typeOf = f => f.type || EXT[f.name.split('.').pop().toLowerCase()] || '';
   const filesOk = files => {
     const list = [...(files ?? [])];
-    return list.every(f => f instanceof File && okType(f.type)) && list.reduce((n, f) => n + f.size, 0) <= MAX_FILES;
+    return list.every(f => f instanceof File && okType(typeOf(f))) && list.reduce((n, f) => n + f.size, 0) <= MAX_FILES;
   };
   const pick = data => {
     const d = {};
@@ -27,7 +33,7 @@ if (!('share' in navigator)) {
       if (!Object.keys(d).length && !files.length) throw new TypeError('nothing to share');
       if (files.length) {
         d.files = await Promise.all(files.map(async f =>
-          ({ name: f.name, type: f.type, data: new Uint8Array(await f.arrayBuffer()).toBase64() })));
+          ({ name: f.name, type: typeOf(f), data: new Uint8Array(await f.arrayBuffer()).toBase64() })));
       }
       // 共有シートの結果（選んだか取り消したか）はアプリから返らないので、渡せた時点で解決する
       document.dispatchEvent(new CustomEvent('saya-share', { detail: JSON.stringify(d) }));
