@@ -42,4 +42,11 @@ if d.get("savefile", {}).get("default_directory") != "/tmp/saya-print":
 PY
 # Android のダークテーマ（アプリが置く印）。Chrome は D-Bus の color-scheme を GTK 経由でしか使わず、GTK は外してあるので、起動時に決める
 [ -e /tmp/saya-dark ] && set -- --force-dark-mode "$@"
+# アプリが DevTools Protocol（Cast など）で Chrome を操作する口。ポートは他のアプリからも届くので、
+# パイプ（fd 3 が入り、4 が出。rootfs の tmp の FIFO で、アプリと同じ uid だけが開ける）にする。
+# 読み書き両方で開くので、アプリが開いていなくても Chrome は止まらない
+for f in /tmp/saya-cdp.in /tmp/saya-cdp.out; do [ -p $f ] || { rm -f $f; mkfifo -m 600 $f; }; done
+exec 3<>/tmp/saya-cdp.in 4<>/tmp/saya-cdp.out
+# パイプだと navigator.webdriver が true になり、自動操作と見なすサイトがあるので戻す
+set -- --remote-debugging-pipe --disable-blink-features=AutomationControlled "$@"
 exec /usr/bin/google-chrome-stable $(sed 's/#.*//' /opt/saya/chrome-flags.conf) "$@"
