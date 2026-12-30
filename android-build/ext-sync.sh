@@ -5,7 +5,7 @@
 # 版が変わった拡張は、Chrome が止まっていればプロファイルから忘れさせ、次の起動で入れ直させる
 # （Chrome は強制導入の拡張の更新を何時間も取りに来ない。chrome.storage は残る）。saya-chrome が起動のたびに呼ぶ。
 set -e
-S=/opt/saya; W=/srv/www/ext; PROF=/root/.config/google-chrome
+S=/opt/saya; W=/srv/www/ext; PROF=/root/.config/saya-chrome
 # 配る HTTP のポート。アプリ（rootfs）ごとに決めて覚える。ループバックは端末の全アプリで共有なので、
 # 決め打ちにすると、別の Saya（開発版など）のサーバーから古い拡張を取ってきてしまう
 [ -s /etc/saya/port ] || { mkdir -p /etc/saya; echo $((20000 + $(od -An -N2 -tu2 /dev/urandom) % 40000)) > /etc/saya/port; }

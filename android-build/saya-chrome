@@ -1,6 +1,10 @@
 #!/bin/sh
 # Saya の Chrome。/opt/saya/chrome-flags.conf のフラグで起動する（ランチャーの「Google Chrome」もこれを通す。setup.sh）。
-# プロファイルは /root/.config/google-chrome（Chrome の既定）。動いていれば、引数の URL はその Chrome のタブで開く。
+# プロファイルは /root/.config/saya-chrome。動いていれば、引数の URL はその Chrome のタブで開く。
+# Chrome 136 から、既定のプロファイル（/root/.config/google-chrome）ではリモートデバッグ（下の CDP のパイプ）が効かないので、
+# 別の名前にする。前の版のプロファイルは、Chrome が止まっているときに一度だけ移す
+P=/root/.config/saya-chrome
+[ -e $P ] || [ ! -d /root/.config/google-chrome ] || pgrep -x chrome >/dev/null || mv /root/.config/google-chrome $P
 # 先に、拡張を配る HTTP を起こし、アプリが置いた拡張を登録する。
 sh /opt/saya/ext-sync.sh >/tmp/saya-ext-sync.log 2>&1 || true  # ポートもここで決まる（/etc/saya/port）
 PORT=$(cat /etc/saya/port)
@@ -24,7 +28,7 @@ for c in xdg-open xdg-email; do [ "$(readlink /usr/local/bin/$c)" = /opt/saya/xd
 # 印刷（--kiosk-printing）は PDF を黙って savefile.default_directory に書く。アプリがそれを Android の印刷に渡す。
 # 利用者がダウンロード先を変えるとこの設定も移るので、起動のたびに戻す（動いている Chrome は設定を書き戻すので触らない）
 mkdir -p /tmp/saya-print
-pgrep -x chrome >/dev/null || python3 - /root/.config/google-chrome/Default/Preferences <<'PY' || true
+pgrep -x chrome >/dev/null || python3 - $P/Default/Preferences <<'PY' || true
 import json, os, sys
 p = sys.argv[1]
 try:
@@ -48,5 +52,5 @@ PY
 for f in /tmp/saya-cdp.in /tmp/saya-cdp.out; do [ -p $f ] || { rm -f $f; mkfifo -m 600 $f; }; done
 exec 3<>/tmp/saya-cdp.in 4<>/tmp/saya-cdp.out
 # パイプだと navigator.webdriver が true になり、自動操作と見なすサイトがあるので戻す
-set -- --remote-debugging-pipe --disable-blink-features=AutomationControlled "$@"
+set -- --user-data-dir=$P --remote-debugging-pipe --disable-blink-features=AutomationControlled "$@"
 exec /usr/bin/google-chrome-stable $(sed 's/#.*//' /opt/saya/chrome-flags.conf) "$@"
