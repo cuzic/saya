@@ -87,6 +87,15 @@ const ops = {
     if (!result.user && !result.pass) throw new Error('ログインの入力欄が見つからない');
     return result;
   },
+  // 「▢」のメニュー（menu.html）を開く。開いていれば閉じる。args はアプリの状態（cast, zoom）
+  'menu.show': async ({ cast, zoom }) => {
+    if (await closeMenu()) return false;
+    const { id: tab } = await activeTab();
+    const url = new URL(chrome.runtime.getURL('menu.html'));
+    url.search = new URLSearchParams({ tab, cast: cast ? 1 : 0, zoom: zoom ? 1 : 0 });
+    await chrome.tabs.create({ url: url.href, openerTabId: tab });
+    return true;
+  },
   'page.exitFullscreen': () => inPage(() => document.fullscreenElement ? document.exitFullscreen().then(() => true) : false),
 };
 
@@ -170,8 +179,13 @@ function connect() {
 }
 connect();
 
-chrome.tabs.onUpdated.addListener((id, info, t) => { if (info.status === 'complete') emit('tab.updated', { tab: tabInfo(t) }); });
-chrome.tabs.onActivated.addListener(async ({ tabId }) => emit('tab.activated', { tabId, tab: tabInfo(await chrome.tabs.get(tabId)) }));
+// メニューのタブはアプリに知らせない（アドレス欄と、アプリの機能が使う今のタブの URL はメニューを開く前のまま）
+const isMenu = t => t.url?.startsWith(chrome.runtime.getURL('menu.html'));
+chrome.tabs.onUpdated.addListener((id, info, t) => { if (info.status === 'complete' && !isMenu(t)) emit('tab.updated', { tab: tabInfo(t) }); });
+chrome.tabs.onActivated.addListener(async ({ tabId }) => {
+  const t = await chrome.tabs.get(tabId);
+  if (!isMenu(t)) emit('tab.activated', { tabId, tab: tabInfo(t) });
+});
 chrome.tabs.onRemoved.addListener(tabId => emit('tab.removed', { tabId }));
 // kiosk では窓の状態が変わらないので、ページの全画面はコンテンツスクリプトから知る
 chrome.runtime.onMessage.addListener((m, s) => { if ('fs' in m) emit('page.fullscreen', { value: m.fs, tabId: s.tab?.id }); });
@@ -226,6 +240,30 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     reply({ ok: false, name: NFC_ERRORS[e.message] ?? 'NetworkError', error: e.message });
   });
   return true;
+});
+// メニュー（menu.js）の選択。メニューのタブを閉じて元のタブ（または選んだタブ）に戻ってから行う。
+// アプリの機能（menu.run）は今のタブの URL を使うものがあるので、戻った後でアプリへ渡す
+const MENU = chrome.runtime.getURL('menu.html');
+const closeMenu = async () => {
+  const menus = (await chrome.tabs.query({})).filter(t => isMenu(t) || t.pendingUrl?.startsWith(MENU));
+  if (menus.length) await chrome.tabs.remove(menus.map(t => t.id));
+  return menus.length > 0;
+};
+const leaveMenu = async tab => {
+  await closeMenu();
+  if (tab) await chrome.tabs.update(tab, { active: true }).catch(() => {}); // 元のタブが閉じられていたら、Chrome が選んだタブのまま
+};
+chrome.runtime.onMessage.addListener((m, s, reply) => {
+  if (!s.url?.startsWith(MENU)) return;
+  if (m.menuExtensions) { ops['ext.list']().then(reply, () => reply([])); return true; }
+  (async () => {
+    if (m.menuTab) return leaveMenu(m.menuTab);
+    await leaveMenu(m.origin);
+    const tab = await activeTab().catch(() => ({}));
+    if (m.menuOpen) await chrome.tabs.create({ url: m.menuOpen });
+    if (m.menuExt) await ops['ext.open'](m.menuExt);
+    if (m.menuRun) await callApp('menu.run', { item: m.menuRun, url: tab.url ?? '', title: tab.title ?? '' });
+  })().catch(e => console.warn('menu', e));
 });
 // 強制導入は Chrome 起動の約 1.5 秒後なので、それより前に開いたページにはコンテンツスクリプトが無い
 chrome.runtime.onInstalled.addListener(async () => {

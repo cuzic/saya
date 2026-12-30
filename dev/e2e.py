@@ -43,18 +43,20 @@ def recv_exact(n):
         if not x: raise EOFError
         b += x
     return b
-replies, events = {}, queue.Queue()
+replies, events, calls = {}, queue.Queue(), queue.Queue()
+def send(m):
+    b = json.dumps(m).encode(); c.sendall(struct.pack('<I', len(b)) + b)
 def reader():
     while True:
         m = json.loads(recv_exact(struct.unpack('<I', recv_exact(4))[0]))
         if 'event' in m: events.put(m)
+        elif 'call' in m: calls.put(m); send({'call': m['call'], 'ok': True, 'result': True})  # 拡張からアプリへの問い合わせ
         else: replies[m['id']].put(m)
 threading.Thread(target=reader, daemon=True).start()
 n = 0
 def call(op, **args):
     global n; n += 1; q = replies[n] = queue.Queue()
-    b = json.dumps({'id': n, 'op': op, 'args': args}).encode()
-    t = time.perf_counter(); c.sendall(struct.pack('<I', len(b)) + b)
+    t = time.perf_counter(); send({'id': n, 'op': op, 'args': args})
     m = q.get(timeout=10); del replies[n]
     print(f'  {op:20} {(time.perf_counter()-t)*1000:6.1f} ms  {json.dumps(m, ensure_ascii=False)[:100]}', flush=True)
     return m
@@ -133,6 +135,21 @@ ok(call('tabs.close', id=tid)); wait_event(lambda m: m['event'] == 'tab.removed'
 step('ピンチで拡大')
 ctl('down 0 200 400', 'down 1 220 420', 'move 0 150 350', 'move 1 270 470', 'move 0 100 300', 'move 1 320 520', 'up 0', 'up 1')
 until(lambda: float(page('visualViewport.scale')) > 1.5, 'pinch zoom')
+
+step('「▢」のメニュー（拡張のタブ）')
+active = lambda: next(t for t in ok(call('tabs.list')) if t['active'])
+start = active()
+assert ok(call('menu.show', cast=False, zoom=True)) is True
+until(lambda: any('menu.html' in t['url'] for t in ok(call('tabs.list'))), 'menu.html')
+time.sleep(1.5)  # 読み込みと最初の描画（メニューのタブの出来事はアプリに来ない）
+# 強制導入した拡張のページは CDP から見えないので、本物のタップで押す（見出し 37 px、行 53 px。タブは 1 つ）
+ctl(f'tap 100 {37 + 53 + 37 + 53 * 6 + 26}')  # 7 番目の「ターミナル」
+m = calls.get(timeout=5); assert m['op'] == 'menu.run' and m['args'] == {'item': 'terminal', 'url': start['url'], 'title': start['title']}, m
+tabs = ok(call('tabs.list'))
+assert not any('menu.html' in t['url'] for t in tabs) and active()['id'] == start['id'], tabs
+assert ok(call('menu.show')) is True; until(lambda: any('menu.html' in t['url'] for t in ok(call('tabs.list'))), 'menu again')
+assert ok(call('menu.show')) is False, 'もう一度押すと閉じる'
+until(lambda: not any('menu.html' in t['url'] for t in ok(call('tabs.list'))), 'menu closed')
 
 bad = [r for r in requests() if r not in ('ime_on', 'ime_off')]
 assert not bad, f'Chrome がコンポジタに要求した: {bad}'
