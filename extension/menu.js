@@ -42,11 +42,20 @@ async function showExtensions() {
   list.replaceChildren(...(pages.length
     ? pages.map(([name, id, page]) => row(name, () => chrome.runtime.sendMessage({ menuExt: { id, page }, origin })))
     : [row('saya-ext.sh で入れた拡張は無い', () => {})]));
-  const recommended = document.createElement('ul');
-  recommended.replaceChildren(...RECOMMENDED.map(([name, id]) =>
-    row(name, () => open(`https://chromewebstore.google.com/detail/${id}`))));
-  document.getElementById('items').replaceChildren(heading('拡張'), list, heading('おすすめの拡張'), recommended);
+  const store = items => {
+    const ul = document.createElement('ul');
+    ul.replaceChildren(...items.map(([name, id]) => row(name, () => open(`https://chromewebstore.google.com/detail/${id}`))));
+    return ul;
+  };
+  document.getElementById('items').replaceChildren(heading('拡張'), list,
+    heading('AI にブラウザを操作させる'), store(AI), heading('おすすめの拡張'), store(RECOMMENDED));
 }
+
+// スマホで AI がブラウザを操作できるのは Saya の売り（Android の Chrome には拡張が無い）。どちらも各社の公式の拡張
+const AI = [
+  ['Claude（Anthropic。有料プラン）', 'fcoeoabgfenejglbffodgkkbkcdhcgfn'],
+  ['ChatGPT（OpenAI）', 'hehggadaopoacecdllhhajmbjkdcmajg'],
+];
 
 // 押すとウェブストアのページが開き、入れるかはユーザーが決める（ポリシーで入れると外せないので）
 const RECOMMENDED = [
