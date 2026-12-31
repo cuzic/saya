@@ -1,15 +1,16 @@
 // ==UserScript==
 // @name         Feed Cleaner for Facebook
 // @namespace    https://github.com/cuzic/feed-cleaner-for-facebook
-// @version      2.2.5
+// @version      2.3.0
 // @author       cuzic
 // @description  Unofficial, not affiliated with or endorsed by Meta/Facebook. Built for the niche most similar scripts miss: works on m.facebook.com (mobile) in ANY Facebook UI language (7 fully verified incl. its own menu/dialog text, 57 more with ad-label coverage), actively maintained, and runs in any userscript manager (verified in Violentmonkey on Microsoft Edge for Android, since Chrome for Android doesn't support extensions at all). Hides suggested/ad posts (Ad/Add friend/Follow/Join CTAs), the suggested-groups carousel, the stories bar (mobile), and the Follow/Join/Reels/Stories units (desktop). Each CTA category, and a hidden-posts log with a fade-out/badge-pop/milestone-celebration polish, is independently toggleable from the menu. Don't see your language? Fix it yourself from that same menu, on the spot, no code needed. See README for details and full language list.
 // @license      MIT
-// @supportURL   https://github.com/cuzic/feed-cleaner-for-facebook/issues
-// @downloadURL  https://raw.githubusercontent.com/cuzic/feed-cleaner-for-facebook/main/dist/facebook-feed-cleaner.user.js
-// @updateURL    https://raw.githubusercontent.com/cuzic/feed-cleaner-for-facebook/main/dist/facebook-feed-cleaner.user.js
+// @supportURL   https://github.com/cuzic/sns-feed-cleaner/issues
+// @downloadURL  https://raw.githubusercontent.com/cuzic/sns-feed-cleaner/main/dist/facebook-feed-cleaner.user.js
+// @updateURL    https://raw.githubusercontent.com/cuzic/sns-feed-cleaner/main/dist/facebook-feed-cleaner.user.js
 // @match        https://m.facebook.com/*
 // @match        https://www.facebook.com/*
+// @match        https://www.instagram.com/*
 // @grant        GM_getValue
 // @grant        GM_registerMenuCommand
 // @grant        GM_setValue
@@ -716,10 +717,13 @@
 	function hasPagelet(el) {
 		return !!(el.hasAttribute && el.hasAttribute("data-pagelet"));
 	}
-	function scanDesktop() {
+	function isArticle(el) {
+		return el.tagName === "ARTICLE";
+	}
+	function scanDesktop(isWrapper = hasPagelet) {
 		const want = new Map();
 		const add = (el, cat) => {
-			const wrapper = walkUpTo(el, hasPagelet);
+			const wrapper = walkUpTo(el, isWrapper);
 			if (!wrapper) return;
 			if (!isSafeWrapper(wrapper)) {
 				warnOnce(wrapper, "skipped an oversized wrapper (possible over-match)");
@@ -745,7 +749,7 @@
 			hide(wrapper, "display", "none", FLAGS.fadeAnimation);
 		});
 	}
-	var scan = location.hostname === "m.facebook.com" ? scanMobile : scanDesktop;
+	var scan = location.hostname === "m.facebook.com" ? scanMobile : location.hostname === "www.instagram.com" ? () => scanDesktop(isArticle) : () => scanDesktop();
 	var scheduled = false;
 	function scheduleScan() {
 		if (scheduled) return;
