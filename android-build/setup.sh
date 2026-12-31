@@ -24,6 +24,8 @@ echo '{"name":"dev.saya.bridge","description":"Saya bridge","path":"/opt/saya/br
 sed 's|^Exec=/usr/bin/google-chrome-stable|Exec=/opt/saya/saya-chrome|' /usr/share/applications/google-chrome.desktop \
   > /usr/local/share/applications/google-chrome.desktop
 sh $S/ext-sync.sh
+# ターミナルの xdg-open（URL は Saya の Chrome のタブ）も、Chrome を一度起動する前から効くように（saya-chrome も毎回張る）
+for c in xdg-open xdg-email; do ln -sf $S/xdg-open /usr/local/bin/$c; done
 # ランチャーに、よく見るサイトを並べる（アイコンが取れなくても準備は止めない）
 sh $S/saya-sites.sh || true
 echo "Saya の準備ができた"
