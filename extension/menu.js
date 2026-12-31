@@ -60,6 +60,7 @@ const groups = [
   ['テレビに映す', q.get('cast') === '1' ? [
     ['Linux の画面のキャストを止める', () => run('cast')],
     ['音と映像のずれ…', () => run('castSync')],
+    ['テレビでの画面の形（横長の映画）…', () => run('castShape')],
   ] : [
     ['Linux の画面をキャスト…', () => run('cast')],
   ]],
