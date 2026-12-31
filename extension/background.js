@@ -189,6 +189,15 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
 chrome.tabs.onRemoved.addListener(tabId => emit('tab.removed', { tabId }));
 // kiosk では窓の状態が変わらないので、ページの全画面はコンテンツスクリプトから知る
 chrome.runtime.onMessage.addListener((m, s) => { if ('fs' in m) emit('page.fullscreen', { value: m.fs, tabId: s.tab?.id }); });
+// 入力欄のヒント（content.js）。消すのは出したフレームだけ: iframe の欄から外へ移ると、外の focusin が先に着く
+let hintFrom = '';
+chrome.runtime.onMessage.addListener((m, s) => {
+  if (!('inputHint' in m)) return;
+  const from = `${s.tab?.id} ${s.frameId}`;
+  if (!m.inputHint && from !== hintFrom) return;
+  hintFrom = m.inputHint ? from : '';
+  emit('input.hint', m.inputHint ?? {});
+});
 // ページの navigator.share（share.js → content.js）。アプリが Android の共有シートを出す
 // 答えはアプリが共有シートを閉じてから（選ばれたら true）。async にしない: Promise を返すと、ほかの問い合わせ（geo）の答えとして先に返ってしまう
 chrome.runtime.onMessage.addListener((m, s, reply) => {

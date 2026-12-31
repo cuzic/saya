@@ -7,6 +7,19 @@ addEventListener('resize', () => {
   if (e && (e.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName))) e.scrollIntoView({ block: 'nearest' });
 });
 
+// 入力欄の inputmode と enterkeyhint をアプリへ（Linux 版 Chrome は Wayland で伝えないので、数字の欄でも文字のキーボードになる）
+// 外れたときは少し待つ: ワンタイムコードの枠を次へ移るたびにキーボードが文字へ戻らないように
+let hintOff;
+document.addEventListener('focusin', e => {
+  clearTimeout(hintOff);
+  const el = e.composedPath()[0];
+  const field = el.isContentEditable || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA';
+  chrome.runtime.sendMessage({ inputHint: field ? { mode: el.inputMode || '', enter: el.enterKeyHint || '' } : null });
+}, true);
+document.addEventListener('focusout', () => {
+  hintOff = setTimeout(() => chrome.runtime.sendMessage({ inputHint: null }), 100);
+}, true);
+
 // share.js（MAIN world）からの共有。ユーザーの操作の直後に限る（ページが自分で事件を投げても通らない）
 document.addEventListener('saya-share', async e => {
   const { id, data } = JSON.parse(e.detail);
