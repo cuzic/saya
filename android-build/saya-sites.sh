@@ -23,7 +23,7 @@ primevideo|Amazon Prime Video|https://www.amazon.co.jp/gp/video/storefront
 hulu|Hulu|https://www.hulu.jp/
 abema|ABEMA|https://abema.tv/
 x|X (Twitter)|https://x.com/
-facebook|Facebook|https://www.facebook.com/
+facebook|Facebook|https://m.facebook.com/
 instagram|Instagram|https://www.instagram.com/
 tiktok|TikTok|https://www.tiktok.com/
 SITES
