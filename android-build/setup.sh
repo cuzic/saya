@@ -4,6 +4,7 @@
 #  1. Google Chrome を Google の apt リポジトリから入れる（鍵はアプリに同梱。Chrome の postinst と同じ置き方にして、Signed-By がぶつからないようにする）
 #  2. 使わない部品を外す（slim-rootfs.sh）
 #  3. ブリッジ（Native Messaging）を登録し、ランチャーの「Google Chrome」を saya-chrome に向け、拡張を登録する
+#  4. ランチャーに、よく見るサイトを並べる（saya-sites.sh）
 set -e
 export DEBIAN_FRONTEND=noninteractive PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 S=/opt/saya
@@ -23,4 +24,6 @@ echo '{"name":"dev.saya.bridge","description":"Saya bridge","path":"/opt/saya/br
 sed 's|^Exec=/usr/bin/google-chrome-stable|Exec=/opt/saya/saya-chrome|' /usr/share/applications/google-chrome.desktop \
   > /usr/local/share/applications/google-chrome.desktop
 sh $S/ext-sync.sh
+# ランチャーに、よく見るサイトを並べる（アイコンが取れなくても準備は止めない）
+sh $S/saya-sites.sh || true
 echo "Saya の準備ができた"
