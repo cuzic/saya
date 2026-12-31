@@ -8,7 +8,9 @@ var GM_getValue = (key, fallback) => {
 };
 var GM_setValue = (key, value) => localStorage.setItem(GM_PREFIX + key, JSON.stringify(value));
 const gmCommands = [];
-var GM_registerMenuCommand = (name, fn) => { gmCommands.push([name, fn]); return gmCommands.length - 1; };
+// rootfs の Linux には絵文字のフォントが無いので、メニューのオンとオフの印は字で出す
+const gmMark = name => name.replace(/^✅/, '●').replace(/^⬜/, '○');
+var GM_registerMenuCommand = (name, fn) => { gmCommands.push([gmMark(name), fn]); return gmCommands.length - 1; };
 chrome.runtime.onMessage.addListener((m, _, reply) => {
   if (m.gmMenu) reply(gmCommands.map(([name]) => name));
   if (m.gmMenuRun !== undefined) gmCommands[m.gmMenuRun]?.[1]();
