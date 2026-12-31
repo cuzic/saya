@@ -42,8 +42,19 @@ async function showExtensions() {
   list.replaceChildren(...(pages.length
     ? pages.map(([name, id, page]) => row(name, () => chrome.runtime.sendMessage({ menuExt: { id, page }, origin })))
     : [row('saya-ext.sh で入れた拡張は無い', () => {})]));
-  document.getElementById('items').replaceChildren(heading('拡張'), list);
+  const recommended = document.createElement('ul');
+  recommended.replaceChildren(...RECOMMENDED.map(([name, id]) =>
+    row(name, () => open(`https://chromewebstore.google.com/detail/${id}`))));
+  document.getElementById('items').replaceChildren(heading('拡張'), list, heading('おすすめの拡張'), recommended);
 }
+
+// 押すとウェブストアのページが開き、入れるかはユーザーが決める（ポリシーで入れると外せないので）
+const RECOMMENDED = [
+  ['uBlock Origin Lite（広告を消す）', 'ddkjiahejlhfcafbddmgiahcphecmpfh'],
+  ['SponsorBlock（YouTube の宣伝を飛ばす）', 'mnjggcdmjocbbbhaepdhchncahnbgone'],
+  ['Control Panel for Twitter（X のおすすめや宣伝を消す）', 'kpmjjdhbcfebfjgdnpjagcndoelnidfj'],
+  ['Video Speed Controller（動画の速さを変える）', 'nffaoalbilbmmfgbnbgppjihopabppdk'],
+];
 
 const heading = text => Object.assign(document.createElement('h2'), { textContent: text });
 
