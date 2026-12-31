@@ -95,3 +95,15 @@ document.getElementById('items').replaceChildren(...groups.flatMap(([title, item
   return [heading(title), ul];
 }));
 showTabs();
+
+// 組み込みのユーザースクリプト（userscript.js）の設定の項目。そのページで動いていなければ答えが無い
+chrome.tabs.sendMessage(origin, { gmMenu: true }).then(names => {
+  if (!names?.length) return;
+  const ul = document.createElement('ul');
+  ul.replaceChildren(...names.map((name, i) => row(name, () => {
+    chrome.tabs.sendMessage(origin, { gmMenuRun: i }); // 項目はページを読み直したり、ページに入力欄を出したりする
+    chrome.runtime.sendMessage({ menuTab: origin });
+  })));
+  // 「このページ」の項目の後ろに置く
+  document.getElementById('items').children[1].after(heading('このサイトの掃除'), ul);
+}, () => {});

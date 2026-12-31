@@ -8,5 +8,6 @@
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [{ "matches": ["<all_urls>"], "js": ["content.js"], "all_frames": true, "match_origin_as_fallback": true, "run_at": "document_start" },
-    { "matches": ["<all_urls>"], "js": ["share.js", "geo.js", "nfc.js"], "all_frames": true, "match_origin_as_fallback": true, "run_at": "document_start", "world": "MAIN" }]
+    { "matches": ["<all_urls>"], "js": ["share.js", "geo.js", "nfc.js"], "all_frames": true, "match_origin_as_fallback": true, "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://m.facebook.com/*", "https://www.facebook.com/*"], "js": ["userscript.js", "vendor/facebook-feed-cleaner.user.js"], "run_at": "document_idle" }]
 }
