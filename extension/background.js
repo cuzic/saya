@@ -87,7 +87,7 @@ const ops = {
     if (!result.user && !result.pass) throw new Error('ログインの入力欄が見つからない');
     return result;
   },
-  // 「▢」のメニュー（menu.html）を開く。開いていれば閉じる。args はアプリの状態（cast, zoom）
+  // 「⋮」のメニュー（menu.html）を開く。開いていれば閉じる。args はアプリの状態（cast, zoom）
   'menu.show': async ({ cast, zoom }) => {
     if (await closeMenu()) return false;
     const { id: tab } = await activeTab();

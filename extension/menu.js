@@ -1,4 +1,4 @@
-// 「▢」で開くメニュー（タブの一覧とアプリの機能）。kiosk の Chrome にはタブの UI が無いので、Saya がここに出す。
+// 「⋮」で開くメニュー（タブの一覧とアプリの機能）。kiosk の Chrome にはタブの UI が無いので、Saya がここに出す。
 // ?tab= は開く前のタブ、?cast= と ?zoom= はアプリの状態（項目の文言を変える）。
 // 項目を選ぶとこのタブを閉じて元のタブに戻り、アプリの機能は background がアプリへ渡す（menu.run）
 const q = new URLSearchParams(location.search);
@@ -30,7 +30,7 @@ async function showTabs() {
       { icon: t.favIconUrl, close: async () => { await chrome.tabs.remove(t.id); showTabs(); } });
     if (t.id === origin) li.classList.add('active');
     return li;
-  }));
+  }), row('＋ 新しいタブ', () => run('newTab')));
 }
 
 async function showExtensions() {
@@ -38,28 +38,45 @@ async function showExtensions() {
   const pages = exts.flatMap(e => [['popup', ''], ['options', ' の設定']]
     .filter(([key]) => e[key] && e[key] !== 'null')
     .map(([key, suffix]) => [e.name + suffix, e.id, e[key]]));
-  const list = document.getElementById('items');
-  if (!pages.length) return list.replaceChildren(row('saya-ext.sh で入れた拡張は無い', () => {}));
-  list.replaceChildren(...pages.map(([name, id, page]) => row(name, () => chrome.runtime.sendMessage({ menuExt: { id, page }, origin }))));
+  const list = document.createElement('ul');
+  list.replaceChildren(...(pages.length
+    ? pages.map(([name, id, page]) => row(name, () => chrome.runtime.sendMessage({ menuExt: { id, page }, origin })))
+    : [row('saya-ext.sh で入れた拡張は無い', () => {})]));
+  document.getElementById('items').replaceChildren(heading('拡張'), list);
 }
 
-const items = [
-  ['＋ 新しいタブ', () => run('newTab')],
-  ['お気に入り…', () => run('bookmarks')],
-  ['ログイン情報を入れる…', () => run('login')],
-  ['拡張…', showExtensions],
-  ['起動時に開くもの…', () => run('startup')],
-  ['ホーム画面に追加…', () => run('pin')],
-  ['ターミナル', () => run('terminal')],
-  ['Android のフォルダ…', () => run('folders')],
-  // kiosk には「ダウンロード」の吹き出しが無いので、一覧から開く
-  ['ダウンロード', () => open('chrome://downloads')],
-  ['アプリで開く', () => run('openInApp')],
-  // パスキーは Chrome にログインしてパスワードの同期を入れると Google パスワード マネージャーから来る
-  ['Chrome にログイン（パスキー）', () => open('chrome://settings/people')],
-  ['画面をキャスト（Android）…', () => run('androidCast')],
-  [q.get('cast') === '1' ? 'Linux の画面のキャストを止める' : 'Linux の画面をキャスト…', () => run('cast')],
-  [q.get('zoom') === '1' ? '拡大・移動を終える' : '画面を拡大・移動する', () => run('zoom')],
+const heading = text => Object.assign(document.createElement('h2'), { textContent: text });
+
+// 見出しごとに、何に効くかでまとめる: 見ているページ、テレビ、ファイル、Saya と Chrome そのもの
+const groups = [
+  ['このページ', [
+    ['お気に入り…', () => run('bookmarks')],
+    ['ホーム画面に追加…', () => run('pin')],
+    ['アプリで開く', () => run('openInApp')],
+    ['ログイン情報を入れる…', () => run('login')],
+    [q.get('zoom') === '1' ? '拡大・移動を終える' : '画面を拡大・移動する', () => run('zoom')],
+  ]],
+  ['テレビに映す', [
+    // キャスト中は、アプリが音のずれの調整と止めるボタンを出す（SayaCastScreen.menu）
+    [q.get('cast') === '1' ? 'Linux の画面のキャスト（ずれの調整・止める）…' : 'Linux の画面をキャスト…', () => run('cast')],
+    ['画面をキャスト（Android）…', () => run('androidCast')],
+  ]],
+  ['ファイル', [
+    // kiosk には「ダウンロード」の吹き出しが無いので、一覧から開く
+    ['ダウンロード', () => open('chrome://downloads')],
+    ['Android のフォルダ…', () => run('folders')],
+  ]],
+  ['その他', [
+    ['拡張…', showExtensions],
+    ['起動時に開くもの…', () => run('startup')],
+    // パスキーは Chrome にログインしてパスワードの同期を入れると Google パスワード マネージャーから来る
+    ['Chrome にログイン（パスキー）', () => open('chrome://settings/people')],
+    ['ターミナル', () => run('terminal')],
+  ]],
 ];
-document.getElementById('items').replaceChildren(...items.map(([label, f]) => row(label, f)));
+document.getElementById('items').replaceChildren(...groups.flatMap(([title, items]) => {
+  const ul = document.createElement('ul');
+  ul.replaceChildren(...items.map(([label, f]) => row(label, f)));
+  return [heading(title), ul];
+}));
 showTabs();

@@ -136,14 +136,15 @@ step('ピンチで拡大')
 ctl('down 0 200 400', 'down 1 220 420', 'move 0 150 350', 'move 1 270 470', 'move 0 100 300', 'move 1 320 520', 'up 0', 'up 1')
 until(lambda: float(page('visualViewport.scale')) > 1.5, 'pinch zoom')
 
-step('「▢」のメニュー（拡張のタブ）')
+step('「⋮」のメニュー（拡張のタブ）')
 active = lambda: next(t for t in ok(call('tabs.list')) if t['active'])
 start = active()
 assert ok(call('menu.show', cast=False, zoom=True)) is True
 until(lambda: any('menu.html' in t['url'] for t in ok(call('tabs.list'))), 'menu.html')
 time.sleep(1.5)  # 読み込みと最初の描画（メニューのタブの出来事はアプリに来ない）
 # 強制導入した拡張のページは CDP から見えないので、本物のタップで押す（見出し 37 px、行 53 px。タブは 1 つ）
-ctl(f'tap 100 {37 + 53 + 37 + 53 * 6 + 26}')  # 7 番目の「ターミナル」
+# タブ（1 つと「新しいタブ」）、このページ 5、テレビに映す 2、ファイル 2、その他の 4 番目が「ターミナル」
+ctl(f'tap 100 {37 + 53 * 2 + 37 + 53 * 5 + 37 + 53 * 2 + 37 + 53 * 2 + 37 + 53 * 3 + 26}')
 m = calls.get(timeout=5); assert m['op'] == 'menu.run' and m['args'] == {'item': 'terminal', 'url': start['url'], 'title': start['title']}, m
 tabs = ok(call('tabs.list'))
 assert not any('menu.html' in t['url'] for t in tabs) and active()['id'] == start['id'], tabs
