@@ -9,11 +9,20 @@ const activeTab = async () => {
 };
 const inPage = async (func, args = []) =>
   (await chrome.scripting.executeScript({ target: { tabId: (await activeTab()).id }, world: 'MAIN', func, args }))[0].result;
-const tabInfo = ({ id, url, title, active }) => ({ id, url, title, active });
+// タブの名前。<title> の無い拡張のページ（Chrome は URL を名前にする）は、拡張の一覧の名前（設定ページなら「〜 の設定」）
+let extList; // ext.list の答え。取れなければ次に取り直す
+const tabTitle = async ({ url = '', title = '' }) => {
+  const m = url.match(/^chrome-extension:\/\/([a-p]{32})\/([^?#]*)/);
+  if (!m || (title && !url.includes(title) && !title.includes(m[1]))) return title;
+  extList ??= ops['ext.list']().catch(e => { extList = undefined; throw e; });
+  const e = (await extList.catch(() => [])).find(e => e.id === m[1]);
+  return e ? e.name + (e.options === m[2] ? ' の設定' : '') : title;
+};
+const tabInfo = async t => ({ id: t.id, url: t.url, title: await tabTitle(t), active: t.active });
 
 const shown = new Map(); // 最小化する前の窓の状態
 const ops = {
-  'tabs.list': async () => (await chrome.tabs.query({})).map(tabInfo),
+  'tabs.list': async () => Promise.all((await chrome.tabs.query({})).map(tabInfo)),
   'tabs.create': async ({ url }) => (await chrome.tabs.create({ url })).id,
   'tabs.activate': async ({ id }) => !!(await chrome.tabs.update(id, { active: true })),
   'tabs.close': async ({ id }) => { await chrome.tabs.remove(id); return true; },
@@ -181,10 +190,10 @@ connect();
 
 // メニューのタブはアプリに知らせない（アドレス欄と、アプリの機能が使う今のタブの URL はメニューを開く前のまま）
 const isMenu = t => t.url?.startsWith(chrome.runtime.getURL('menu.html'));
-chrome.tabs.onUpdated.addListener((id, info, t) => { if (info.status === 'complete' && !isMenu(t)) emit('tab.updated', { tab: tabInfo(t) }); });
+chrome.tabs.onUpdated.addListener(async (id, info, t) => { if (info.status === 'complete' && !isMenu(t)) emit('tab.updated', { tab: await tabInfo(t) }); });
 chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   const t = await chrome.tabs.get(tabId);
-  if (!isMenu(t)) emit('tab.activated', { tabId, tab: tabInfo(t) });
+  if (!isMenu(t)) emit('tab.activated', { tabId, tab: await tabInfo(t) });
 });
 chrome.tabs.onRemoved.addListener(tabId => emit('tab.removed', { tabId }));
 // kiosk では窓の状態が変わらないので、ページの全画面はコンテンツスクリプトから知る
@@ -265,13 +274,14 @@ const leaveMenu = async tab => {
 chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (!s.url?.startsWith(MENU)) return;
   if (m.menuExtensions) { ops['ext.list']().then(reply, () => reply([])); return true; }
+  if (m.menuTitles) { Promise.all(m.menuTitles.map(tabTitle)).then(reply); return true; }
   (async () => {
     if (m.menuTab) return leaveMenu(m.menuTab);
     await leaveMenu(m.origin);
     const tab = await activeTab().catch(() => ({}));
     if (m.menuOpen) await chrome.tabs.create({ url: m.menuOpen });
     if (m.menuExt) await ops['ext.open'](m.menuExt);
-    if (m.menuRun) await callApp('menu.run', { item: m.menuRun, url: tab.url ?? '', title: tab.title ?? '' });
+    if (m.menuRun) await callApp('menu.run', { item: m.menuRun, url: tab.url ?? '', title: await tabTitle(tab) });
   })().catch(e => console.warn('menu', e));
 });
 // 強制導入は Chrome 起動の約 1.5 秒後なので、それより前に開いたページにはコンテンツスクリプトが無い

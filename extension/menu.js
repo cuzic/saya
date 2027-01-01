@@ -25,8 +25,9 @@ const row = (label, onClick, extra) => {
 async function showTabs() {
   const self = (await chrome.tabs.getCurrent()).id;
   const tabs = (await chrome.tabs.query({})).filter(t => t.id !== self);
-  document.getElementById('tabs').replaceChildren(...tabs.map(t => {
-    const li = row(t.title || t.url, () => chrome.runtime.sendMessage({ menuTab: t.id }),
+  const titles = await chrome.runtime.sendMessage({ menuTitles: tabs.map(({ url, title }) => ({ url, title })) }); // 拡張のページは拡張の名前
+  document.getElementById('tabs').replaceChildren(...tabs.map((t, i) => {
+    const li = row(titles[i] || t.url, () => chrome.runtime.sendMessage({ menuTab: t.id }),
       { icon: t.favIconUrl, close: async () => { await chrome.tabs.remove(t.id); showTabs(); } });
     if (t.id === origin) li.classList.add('active');
     return li;
